@@ -1,79 +1,62 @@
 # Translating
 
-Project Pollyanna's own text (Settings, its hints and notes, and the
-second screen) can be translated without touching the code: one text
-file per language.
+You can translate Settings and the port's other text with one text file per
+language. You don't need to touch the code.
 
-The game's own text (dialogue, item and enemy names, battle messages) is
-something else: that is a mod's `text.txt` and the rest of the data files
-in the [modding guide](MODDING.md#data-files).
+The game's own text (dialogue, names and battle messages) is different: that
+takes a mod. See [the modding guide](MODDING.md#data-files).
 
 ## Making a translation
 
-1. Write out every string:
+You need a terminal, opened in the program's folder. In Windows' Command
+Prompt, leave out the `./`.
+
+1. Write out all the text:
 
    ```sh
-   ProjectPollyanna --export-lang es.txt
+   ./ProjectPollyanna --export-lang es.txt
    ```
 
-   On Windows, run it from a terminal (a Command Prompt or PowerShell in
-   the program's folder), which is where it prints.
-
-   Each line is the English, ` = `, then the text to show. In the file
-   written, the right-hand side is the English again (or the language
-   in use, if you export with one chosen, so you can carry on with one).
-
-2. Put the name of the language on the `language = ` line (Settings shows
-   it), and translate the right-hand side of each line. Lines you delete,
-   or leave as they are, show in English.
-
-3. Put the file in a folder named `lang` next to the program, named for
-   the language (`lang/es.txt`), and pick it under **Settings > Language**.
-   The choice is saved as `language = es` in `pollyanna.ini`.
-
-4. Check it:
+2. Put your language's name on the `language = ` line.
+3. Each other line is `English = English`. Translate the part after ` = `.
+   Lines you skip stay in English.
+4. Put the file in a folder called `lang`, next to the program, as
+   `lang/es.txt`.
+5. Check it for mistakes:
 
    ```sh
-   ProjectPollyanna --check-lang lang/es.txt
+   ./ProjectPollyanna --check-lang lang/es.txt
    ```
 
-   It lists lines that don't match anything the port shows (a typo in
-   the English, or text from an older version), a `%s` or `%u` left out,
-   characters the game's font can't show, and text that won't fit. Then
-   look through Settings in the game: a label and its value share a row,
-   so a long label can run into its value.
+6. Choose it under **Settings > Language**, and look through each page.
 
-## What fits
+## Rules
 
-- Settings rows, values and the second screen's labels: about as long as
-  the English. Nothing but a hint can be longer than 28 characters (the
-  inside of the Settings window).
-- Hints (the line or two under the Settings rows): two lines of 29; they
-  wrap at spaces, so a long word can leave the first line short.
-- `Next lv %u` and `Start: Unequip` share one line of 31 characters, the
-  number (up to 6 digits) included.
-- `%s` (a key or button name) and `%u` (a number) are filled in by the
-  program: keep each one, in the same order. On those lines a percent sign
-  is written `%%`. A line that doesn't match shows in English.
+- **Length**: stay close to the English. A row and its value share one line,
+  so a long name can run into its value. Nothing can be over 28 characters,
+  except hints.
+- **Hints** (the text at the bottom of a Settings page) have two lines of 29
+  characters.
+- **`Next lv %u`** and **`Start: Unequip`** share a line. Together they can
+  have 25 characters, counting `%u` as two.
+- **`%s`** and **`%u`** are filled in by the game. Keep them, in the same
+  order. On those lines, write a percent sign as `%%`.
+- Save the file as UTF-8.
 
-## Characters
+## Letters you can use
 
-The text is drawn in the game's own font, so it has what that font has:
+The text uses the game's own font.
 
-- **EarthBound Beginnings (US)**: A-Z, a-z, 0-9, space and
-  `! ? . , : ; - / ( ) " ' $ + %`. The port adds accented letters: a, e, i,
-  o and u with an acute, grave, circumflex or diaeresis accent; a, o and n
-  with a tilde; a with a ring; c with a cedilla; y with a diaeresis; ß;
-  and ¡ and ¿ (capitals too, but the accent there is one pixel tall).
-  Anything else (Cyrillic, Greek, CJK) shows as a space.
-- **MOTHER (Japan)**: kana, capitals and digits. Its Japanese is built in
-  (Auto); a file for it is written in kana.
+- **US version**: A-Z, a-z, 0-9 and `! ? . , : ; - / ( ) " ' $ + %`, plus
+  accented letters such as `é`, `ñ`, `ü`, `å` and `ç`, and `ß`, `¡` and `¿`.
+  `æ`, `ø`, `œ` and other alphabets, such as Cyrillic or Greek, show as
+  spaces.
+- **MOTHER (Japan)**: kana, capitals and digits.
 
 ## Japanese
 
-The Japanese that Auto shows with MOTHER (Japan) is built into the
-program from `tools/mods/gen_options_jp.py`, which also lists every
-string the port translates (what `--export-lang` writes). New text in the
-port needs a line there (`None` where there is no Japanese yet: it shows in
-English); the script checks every kana is in the game's
-font and regenerates `src/gfx/options_jp.c`.
+Japanese is built in, and used with MOTHER (Japan). It's in
+`tools/mods/gen_options_jp.py`, which also lists every line that can be
+translated. If you add text to the port, add it there (with
+`None` if there's no Japanese yet) and run the script. It needs the
+disassembly; see [DEVELOPING.md](DEVELOPING.md#symbols-from-the-disassembly).

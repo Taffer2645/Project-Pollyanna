@@ -108,9 +108,8 @@ static const Table k_tables[MD_TABLES] = {
                  "# (255 = never). The actions are the disassembly's (psi_data.asm).\n" },
     [MD_GROWTH] = { "growth.txt", "growth", FIELDS(k_growth), 0, -1, 8,
                     "# How the characters grow: fight..force, each stat's growth at a level up;\n"
-                    "# exp, how fast they level (the disassembly: the rate is 256/exp, so a\n"
-                    "# bigger number needs less EXP). pp_level and arg1 are the disassembly's\n"
-                    "# (character_rates.asm).\n" },
+                    "# exp, how much EXP each level needs (a bigger number is slower). pp_level\n"
+                    "# and arg1 are the disassembly's (character_rates.asm).\n" },
     [MD_CHAR] = { "characters.txt", "character", FIELDS(k_char), 1, -1, 64,
                   "# What each character starts with when they join: stats, level, items (the\n"
                   "# numbers in items.txt, 0 = none) and equipment. A game started before the\n"

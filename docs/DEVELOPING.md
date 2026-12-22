@@ -1,167 +1,179 @@
 # Developing
 
-## Layout
+To build the port, see [the README](../README.md#building).
 
-- `src/rom` – ROM loading and verification.
-- `src/game` – game state and the ported game logic (one C function per
-  disassembly routine, named after it).
-- `src/gfx` – the native renderer and the Settings screens.
-- `src/audio` – the sound driver and APU.
-- `src/platform` – SDL3 window, input, config and test scripts.
-- `src/mods` – mod loading (BPS/IPS) and MOTHER Restored support.
-- `src/generated` – label addresses from the disassembly
-  (`tools/gen_symbols.py`).
-- `assets/icon` – the program icon.
-- `tools/` – the symbol generator and playtest sweeps; `tools/disasm` and
-  `tools/cc65-src` are local, untracked copies used to rebuild the symbols.
-- `tests/` – input scripts for headless runs.
+## Where things are
 
-`STATUS.md` logs what was done and checked; `docs/ROADMAP.md` is the plan.
+| Folder | What's in it |
+|---|---|
+| `src/rom` | Loading and checking the ROM |
+| `src/engine` | Running the game frame by frame, and the NES memory it draws to |
+| `src/game` | The game itself: one C function per routine in the disassembly, with the same name |
+| `src/gfx` | Drawing, and the Settings screens |
+| `src/audio` | The music driver and the NES's sound chip |
+| `src/platform` | The game's window, input, the settings file and test scripts (SDL3) |
+| `src/mods` | Mods, and MOTHER Restored |
+| `src/generated` | Addresses from the disassembly, made by scripts |
+| `tools` | Scripts that make those files, and the playtest sweeps |
+| `tests` | Button presses for headless runs |
 
-## Symbols from the disassembly
+`tools/disasm` and `tools/cc65-src` are your own copies of the disassembly and
+its assembler. They aren't in the repository.
 
-`src/generated/rom_symbols.h`, `rom_symbols_us.c` and `rom_symbols_jp.c`
-are generated from byte-matching builds of the mother-main disassembly
-(https://github.com/Nathan-R-Og/mother), which builds both the US ROM and
-MOTHER (Japan). `ROM_`, `CPU_` and `BANK_` names (and the few `RAM_` that
-moved) read `g_sym`, the table of the loaded ROM; rom_load picks it.
-To regenerate:
-
-1. Build ca65/ld65 from cc65 git master (Ubuntu's 2.19 lacks `.LITERAL`):
-   on Windows `msbuild src\common.vcxproj`, then `src\ca65.vcxproj` and
-   `src\ld65.vcxproj`, each with `/p:Configuration=Release /p:Platform=Win32
-   /p:PlatformToolset=v143`; on Linux `make bin`. Binaries land in `bin`.
-2. Copy mother-main to `tools/disasm`, put the US ROM there as `ebb_us.nes`
-   and the Japanese one as `mother_jp.nes`, then with cc65's `bin` on PATH
-   run `python configure.py`, then
-   - `python build.py` (`mother_rebuilt.nes` must have MD5
-     `54387b6e68142d69083a38b437196450`), copy `linked_m.dbg` to
-     `linked_m_us.dbg`;
-   - `python build.py -j` (MD5 `bf1e0bc9c390fdbb2b3ca22d784db7d2`), copy
-     `linked_m.dbg` to `linked_m_jp.dbg`.
-3. `python tools/gen_symbols.py`.
-
-## Headless test runs
+## Running tests without a window
 
 ```bat
 build\bin\ProjectPollyanna.exe --headless --rom tools\disasm\ebb_us.nes --script tests\start.txt
 ```
 
-Script commands: `WAIT n`, `HOLD btn`, `RELEASE btn`, `SCREENSHOT path.bmp`,
-`DUMP_RAM start len` (hex), `KEY name` (one key-press event, for
-rebinding tests; an SDL key name without spaces), `EXIT [code]`. The
-second screen (`src/gfx/companion.c`) is drawn without a window for
-tests: `SIZE2 w h` (default 427 240), `SCREENSHOT2 path.bmp`, and the
-pointer in its pixels: `TAP2 x y`, `DRAG2 x0 y0 x1 y1`, `WHEEL2 x y dy`.
-Headless runs wait for its map to finish building (it builds on a
-thread otherwise). Arguments are split on spaces, so
-screenshot paths must not contain any (use paths relative to the checkout).
+`--save file.srm` uses that save, and `--slot 1` starts straight from a slot.
 
-Debug environment variables:
+A script has one command per line. File names can't have spaces.
 
-- `M1_WARP=x,y` (hex world units, with `--slot`) starts somewhere else; a
-  door's target (object data +4/+6, minus $200/$1C0) works as is.
-- `M1_ASPECT=0..4` (auto, 4:3, 16:9, 16:10, 21:9) forces the aspect for
-  one run without touching pollyanna.ini.
-- `M1_USER_MOD=<path>` applies that .bps/.ips too, on, for one run (not
-  written to the ini), and `M1_INI=<path>` reads the settings from that
-  file and saves none: sweeps of a mod, with chosen settings, that leave
-  your own mods folder and pollyanna.ini alone.
-- `M1_DUMP_ROM=<path>` writes the ROM image with the mods in, after they
-  are applied. With `--export-data`, `M1_MODDATA_CHECK=1` also checks that
-  every message and name, written as text.txt and the tables write it,
-  reads back to the same bytes, and `M1_MODDATA_FORCE=1` (in a game) moves
-  every message in a mod's text.txt even when it is unchanged (a test of
-  reading the file). `tools/gen_modtext.py` writes
-  `src/generated/mod_text_us.c` (message names, characters, text commands)
-  from the disassembly.
-- `M1_MODS=1` turns MOTHER Restored on for one run (its patch must be
-  in a mods folder or built in) without touching pollyanna.ini.
-- `M1_PRESENT_SHOT=<path>` (windowed) saves the window's picture, filters
-  included, at game frame `M1_PRESENT_FRAME` (default 300).
-  `M1_SMOOTH_ALPHA=0..1` fixes the smooth-motion blend, and
-  `M1_SMOOTH_STATS=1` prints how many presents were drawn as layers.
-  Without a display, `SDL_VIDEO_DRIVER=offscreen` with a software Vulkan
-  driver (Mesa's lavapipe) runs the CRT filter too.
-- `M1_LOLA_DUMP=<pass>` (CRT) saves that Lola Retro pass's output as
-  half floats to `lola_pass<n>.raw` (a `width height` line, then RGBA) at
-  `M1_PRESENT_FRAME`.
-- The CRT's shaders (`src/platform/lola_shaders.c`) are made by
-  `tools/lola/make_shaders.py` from `third_party/lola-retro`; it needs
-  glslangValidator, spirv-cross and dxc.
-- `M1_CAMERA_TRACE=<path>` logs the field camera (pixels) at every
-  rendered frame. `tests/camera_cadence.py <path>` summarises it: pixels
-  moved per frame, camera cuts, and still frames in the middle of a walk
-  (smooth motion keeps any uneven cadence the game has). Example:
-  `set M1_CAMERA_TRACE=build\out\camera.txt` then
-  `build\bin\ProjectPollyanna.exe --headless --rom tools\disasm\ebb_us.nes --slot 1 --script tests\walk_cadence.txt`.
-- `M1_MAP_DUMP=<path>` saves the whole new map (Settings > Gameplay >
-  Map: New) as a PPM picture when it opens (with `M1_MAP=1`).
-- `M1_TOUCH=1` draws the touch controls on a desktop (with
-  `M1_PRESENT_SHOT` to see them).
-- `M1_HEADLESS_SAVES=1` lets a headless run without `--save` write
-  pollyanna.srm (next to the program) when the game saves (autosave
-  tests).
-- `M1_BATTLE=<hex group>` starts that battle on the first step
-  (`tests/battle_fight.txt` fights it with A presses); `M1_NOENC=1` turns
-  random battles off.
-- Text checks (with `--slot`): `M1_TEXTSWEEP=<from>-<to>` prints those
-  messages (hex numbers into the message table) one after another in the
-  map's dialogue on the first step; `M1_BATTLESWEEP=<from>-<to>` prints
-  battle messages there as an instant win does; `M1_OBJRUN=<bank>:<addr>`
-  runs an object's talk script (an `OBJ_` symbol's BANK_ and CPU_ values:
-  a shop, a nurse) without going there (`M1_OBJRUN_TALK=1`: as a talk
-  started with the Talk button). `M1_TEXTCHECK=1` logs every
-  dialogue row whose letters pass the box's frame (screen column 30).
-  Press A every few frames in the script to page through.
-- `M1_TRACE=<n>` prints field state every n frames; `M1_DEBUG=1` prints
-  step, battle, Repel Ring, autosave and rumble traces; `M1_OBJDUMP=1` lists the object
-  records at each screenshot.
-- Scene shortcuts (with `--slot` and usually `M1_WARP`):
-  `M1_TRANSITION=n` plays overworld transition n (2-7) at the first door;
-  `M1_CUTSCENE=1` / `2` plays the Live House / tombstone on the first
-  step; `M1_TELEPORT=n` PSI-teleports to destination n (0-7);
-  `M1_ENDING=1` plays Giegue's outro and the credits;
-  `M1_BATTLE=A2` starts Giegue's battle with its intro;
-  `M1_SCENE=n` plays transition n (2-7) on the first step, no door
-  needed; `M1_MELODY=<hex frames>` plays the melody scene there (`C0` is
-  a full one); `M1_MAP=1` opens the town map (outdoors only).
-- For emulator comparisons: `M1_NO_MENU_RNG=1` skips the random-number
-  roll the menu cursor loop makes every frame it waits (B31_0f88), so the
-  random number no longer depends on how many frames a menu took to draw
-  (the original's lag frames make that differ); the same patch in an
-  emulator is Game Genie `GXZYAE` for MOTHER (Japan) ($F0A0: JSR to BIT)
-  and `GXLVKN` for the US release ($EFBC).
-- `M1_WAV=<path>` (headless) writes the audio to a WAV file;
-  `M1_APU_TRACE=<path>` logs every APU register write (frame, addr, val)
-  for diffing against the recomp's `NESRECOMP_APU_TRACE`.
+| Command | Does |
+|---|---|
+| `WAIT n` | Waits n frames |
+| `HOLD button`, `RELEASE button` | Holds or lets go of `A`, `B`, `START`, `SELECT`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `RUN`, `TALK` or `OPTIONS` |
+| `KEY name` | Presses a key for the Controls page, when it asks for one (SDL name, no spaces) |
+| `TAP x y` | Taps the game's picture |
+| `SCREENSHOT file.bmp` | Saves the picture |
+| `DUMP_RAM start length` | Prints memory (hex numbers) |
+| `DUMP_FULL file` | Saves all of the game's memory, to compare with an emulator |
+| `EXIT code` | Quits |
+| `SIZE2 w h`, `SCREENSHOT2 file.bmp` | Sets the second screen's size, or saves its picture |
+| `TAP2 x y`, `DRAG2 x0 y0 x1 y1`, `WHEEL2 x y dy` | Taps, drags or zooms on the second screen |
+
+## Debug switches
+
+Set these as environment variables. None of them change `pollyanna.ini`.
+
+**Where to start** (with `--slot`). Battles, scenes, the map and teleports
+start on your first step, so make the script walk.
+
+| Switch | Does |
+|---|---|
+| `M1_WARP=x,y` | Starts at that place (hex). A door's target works: object data +4 and +6, minus $200 and $1C0. |
+| `M1_BATTLE=group` | Starts that battle (hex). `A2` is Giegue, with his intro. |
+| `M1_BATTLE_STEPS=n` | Waits n steps before that battle. |
+| `M1_NOENC=1` | Turns random battles off. |
+| `M1_MSG_SPEED=0..4` | Sets the message speed, slowest first. |
+| `M1_MAP=1` | Opens the map. |
+| `M1_TELEPORT=0..7` | Teleports to that place. |
+| `M1_CUTSCENE=1` or `2` | Plays the Live House or the tombstone scene. |
+| `M1_SCENE=2..7` | Plays that transition. `M1_TRANSITION` plays it at the first door. |
+| `M1_MELODY=frames` | Plays the melody scene (hex; `C0` is all of it). |
+| `M1_ENDING=1` | Plays the ending and credits. |
+
+**Settings and mods**
+
+| Switch | Does |
+|---|---|
+| `M1_INI=file` | Uses that settings file, and saves nothing to it. |
+| `M1_ASPECT=0..4` | Auto, 4:3, 16:9, 16:10 or 21:9. |
+| `M1_TOUCH=1` | Shows the touch controls on a computer. |
+| `M1_USER_MOD=file` | Turns on that `.bps` or `.ips`. |
+| `M1_MODS=1` | Turns on MOTHER Restored. |
+| `M1_HEADLESS_SAVES=1` | Lets a headless run without `--save` write `pollyanna.srm`. |
+
+**Text** (the first three need `--slot`, and start on your first step)
+
+| Switch | Does |
+|---|---|
+| `M1_TEXTSWEEP=from-to` | Shows those messages one after another (hex). Press A in the script to go on. |
+| `M1_BATTLESWEEP=from-to` | The same for battle messages. |
+| `M1_OBJRUN=bank:address` | Talks to a person or shop from anywhere. Use its `OBJ_` symbol's `BANK_` and `CPU_` values. `M1_OBJRUN_TALK=1` does it as the Talk button would. |
+| `M1_TEXTCHECK=1` | Logs dialogue that runs over its box. |
+| `M1_FITCHECK=1` | Logs Settings text that runs over its box. |
+| `M1_LANGCHECK=1` | Logs text shown that can't be translated yet. |
+
+**Logs and files**
+
+| Switch | Does |
+|---|---|
+| `M1_TRACE=n` | Prints the game's state every n frames. |
+| `M1_DEBUG=1` | Prints steps, battles, the Repel Ring, autosave and rumble. |
+| `M1_OBJDUMP=1` | Lists the objects at each screenshot. |
+| `M1_WALK=1`, `M1_MENUTAP=1` | Print what taps on the map, or in menus, are doing. |
+| `M1_RINGCHECK=1` | Checks the game's map memory against the ROM at each screenshot. |
+| `M1_ROLL_TRACE=file` | Logs rolling HP. `tools/roll_check.py` checks the log. |
+| `M1_CAMERA_TRACE=file` | Logs the camera. `tests/camera_cadence.py` sums it up. |
+| `M1_WAV=file` | Saves the sound (headless). |
+| `M1_APU_TRACE=file` | Logs every write to the sound chip. |
+| `M1_AUDIOLOG=1` | Logs how much sound is waiting to play (in a window). |
+| `M1_MAP_DUMP=file` | Saves the whole map as a picture (PPM), with `M1_MAP=1` and **Map** set to New. |
+| `M1_DUMP_ROM=file` | Saves the ROM with your mods in it. |
+| `M1_MODDATA_CHECK=1` | With `--export-data`, checks that all the text reads back the same. |
+| `M1_MODDATA_FORCE=1` | Puts every message from a mod's `text.txt` in, even unchanged ones. |
+
+**Drawing** (in a window)
+
+| Switch | Does |
+|---|---|
+| `M1_PRESENT_SHOT=file` | Saves the window's picture, with filters, at frame `M1_PRESENT_FRAME` (300 if not set). |
+| `M1_SMOOTH_ALPHA=0..1` | Holds motion smoothing at one point between frames. |
+| `M1_SMOOTH_STATS=1`, `M1_SMOOTH_TRACE=file` | Count, or log, what motion smoothing draws. |
+| `M1_LOLA_DUMP=n` | Saves step n of the CRT filter to `lola_pass<n>.raw`, at frame `M1_PRESENT_FRAME`. |
+
+Without a display, set `SDL_VIDEO_DRIVER=offscreen`. With Mesa's lavapipe
+installed, that runs the CRT filter too.
+
+**Comparing with an emulator**
+
+`M1_NO_MENU_RNG=1` stops menus from rolling a random number on every frame
+they wait. Do the same in the emulator with a Game Genie code: `GXLVKN` for
+the US version, `GXZYAE` for MOTHER (Japan).
 
 ## Playtest sweeps
 
-`tools/playtest/playtest.py` runs many headless games in parallel from a
-save (slot 1) and reports problems; see the script's header for details.
+`tools/playtest/playtest.py` plays many headless games at once from a save,
+and reports problems. Slot 1 must be in use; the save isn't changed.
 
 ```bat
-python tools\playtest\playtest.py doors   path\to\save.srm
-python tools\playtest\playtest.py ws      path\to\save.srm
-python tools\playtest\playtest.py battles path\to\save.srm
-python tools\playtest\playtest.py monkey  path\to\save.srm 5000 1
+python tools\playtest\playtest.py doors path\to\save.srm
 ```
 
-- `doors`: every door, stairs and hole destination in the ROM (557), idle
-  and walking each way: hangs, teleports without input (loops), stuck.
-- `ws`: the 4:3 frame against the centre of the 21:9 frame, standing and
-  walking. Background differences are bugs; NPCs at the edge of the 4:3
-  object window may stand differently.
-- `battles`: every enemy group with A presses, at 21:9.
-- `monkey`: random input with encounters on at every destination.
+| Sweep | Tries |
+|---|---|
+| `doors` | Every door, staircase and hole |
+| `ws` | Widescreen against 4:3. People at the edge may differ; the background shouldn't. |
+| `battles` | Every enemy group |
+| `talk` | Every person, sign and present. Needs the Talk button turned on in the settings file. |
+| `monkey` | Random buttons everywhere. You can add a number of frames and a seed. |
 
-`PT_MOD=<.ips>` sweeps with a mod on (the door and people scans read the
-patched ROM), and `PT_INI=<file>` with those settings, for example every
-EarthBound feature on:
+Set `PT_MOD` to an `.ips` patch or `PT_INI` to a settings file to sweep with those.
+The start of the script lists the rest.
 
-```bat
-set PT_MOD=path\to\Mother 25th Anniversary Edition.ips
-set PT_INI=path\to\all_features.ini
-python tools\playtest\playtest.py talk path\to\save.srm
-```
+## Generated files
+
+### Symbols from the disassembly
+
+`src/generated/rom_symbols*` holds each label's address in the US and
+Japanese ROMs. To make them again:
+
+1. Build `ca65` and `ld65` from [cc65](https://github.com/cc65/cc65)'s latest
+   code. Ubuntu's version is too old.
+   - Linux: `make bin`.
+   - Windows: run `msbuild` on `src\common.vcxproj`, `src\ca65.vcxproj` and
+     `src\ld65.vcxproj`, in that order, each with `/p:Configuration=Release
+     /p:Platform=Win32 /p:PlatformToolset=v143`.
+2. Copy [mother-main](https://github.com/Nathan-R-Og/mother) to
+   `tools/disasm`. Put the US ROM there as `ebb_us.nes` and the Japanese one
+   as `mother_jp.nes`.
+3. With cc65's `bin` folder on your PATH, run `python configure.py` there,
+   then build each version and keep its symbols:
+
+   | Run | `mother_rebuilt.nes` should have this MD5 | Copy `linked_m.dbg` to |
+   |---|---|---|
+   | `python build.py` | `54387b6e68142d69083a38b437196450` | `linked_m_us.dbg` |
+   | `python build.py -j` | `bf1e0bc9c390fdbb2b3ca22d784db7d2` | `linked_m_jp.dbg` |
+
+4. Back in the port's folder, run `python tools/gen_symbols.py`.
+
+### Others
+
+| File | Made by |
+|---|---|
+| `src/generated/mod_text_us.c` (names used in `text.txt`) | `tools/gen_modtext.py` |
+| `src/gfx/options_jp.c` (Settings in Japanese) | `tools/mods/gen_options_jp.py` |
+| `src/mods/restored_features.inc` ([MOTHER Restored](MOTHER_RESTORED.md)) | `tools/mods/gen_restored.py` |
+| `src/platform/lola_shaders.c` (the CRT filter) | `tools/lola/make_shaders.py`, which needs glslangValidator, spirv-cross and dxc |
