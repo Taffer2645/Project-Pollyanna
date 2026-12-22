@@ -7,6 +7,11 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# Windows (Visual C++): the C library is built into the exe too, so it runs
+# on a PC without Microsoft's Visual C++ Redistributable. Set before the
+# libraries below, which must all use the same one.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # SDL3, built from source and linked statically so the port is one exe.
 # Android loads it as libSDL3.so beside the game's libmain.so (android/).
 include(FetchContent)

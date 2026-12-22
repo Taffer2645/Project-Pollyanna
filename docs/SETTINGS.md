@@ -381,9 +381,9 @@ the last save will be lost (No is under the cursor).
 ## MOTHER (Japan)
 
 MOTHER (Japan) has no Setup screen and none of the US release's English
-names, so Setup's rows, Preset names, the info bar, Unequip, Better
-inventory, Phone storage, Visible enemies, Rolling HP and MOTHER Restored
-are hidden and off when it is played.
+names, so Setup's rows, Buy multiple items, Phone storage, Visible
+enemies, Rolling HP, Pass on items, Unequip, Info bar, Preset names and
+MOTHER Restored are hidden and off when it is played.
 Settings is shown in Japanese there. In a game it opens with Esc, Android's
 Back, the touch button, or on a gamepad the top face button (Y on Xbox,
 triangle on PlayStation, X on Nintendo). Controls can move it to another

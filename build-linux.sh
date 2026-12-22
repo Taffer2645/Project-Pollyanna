@@ -1,6 +1,6 @@
 #!/bin/sh
 # Configure and build the port on Linux. Output: build/bin/ProjectPollyanna
-# Needs CMake 3.24+, a C compiler, and (Debian/Ubuntu package names) the
+# Needs CMake 3.22+, a C compiler, and (Debian/Ubuntu package names) the
 # development files SDL3 uses for windows, sound and gamepads:
 #   sudo apt install build-essential cmake ninja-build libasound2-dev \
 #     libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxcursor-dev \

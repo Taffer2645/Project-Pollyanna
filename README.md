@@ -3,114 +3,176 @@
 </h1>
 
 <p align="center">
-  <b>MOTHER / EarthBound Beginnings</b>, ported to PC and Android.
+  <b>MOTHER / EarthBound Beginnings</b>, on PC and Android.
 </p>
 
 <p align="center">
   <img src="docs/screenshots/widescreen.png" alt="Reindeer in 21:9 widescreen">
 </p>
 
-Project Pollyanna is a native PC and Android port of MOTHER, the 1989 NES
-game released in the West as EarthBound Beginnings. It isn't an emulator:
-the game's code has been translated into C from the
-[mother-main disassembly](https://github.com/Nathan-R-Og/mother) and runs
-on SDL3. It plays just like the original, but without the NES's limits, so
-you get widescreen, no sprite flicker and plenty of optional extras.
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#mods">Mods</a> ·
+  <a href="#building">Building</a> ·
+  <a href="docs/SETTINGS.md">Settings guide</a>
+</p>
 
-**You'll need your own ROM of the game.** Nothing from it is included in
-this repository or the downloads. The port reads everything it needs from
-your ROM each time it starts. The US release, the US prototype, EarthBound
-Zero and the original Japanese MOTHER all work; see Supported ROMs under
-[Getting started](#getting-started).
+Project Pollyanna is a port of MOTHER, the 1989 NES game known in the West
+as EarthBound Beginnings, to Windows, Linux, macOS and Android. The whole
+game is playable, from the intro to the credits.
+
+It isn't an emulator: the game's code has been rewritten in C to run
+directly on modern systems, following the fan-made
+[mother-main disassembly](https://github.com/Nathan-R-Og/mother). It plays
+like the original, but in widescreen, and you can turn on extras borrowed
+from EarthBound: enemies you can see on the map, HP that rolls down, item
+storage over the phone and more.
+
+**You need your own ROM of the game** (a copy of it as a `.nes` file). None
+of the game's data is in this repository or the downloads: the port reads
+it from your ROM each time it starts. See [Supported ROMs](#supported-roms).
 
 > [!NOTE]
 > **Made with AI.** This project was built entirely with an AI coding
 > assistant ([Claude Code](https://claude.com/claude-code)), directed and
-> play-tested by a person. There will be bugs, so please report any you
-> find.
+> play-tested by a person. There will be bugs, so please
+> [report any you find](../../issues/new/choose).
 
 <p align="center">
-  <img src="docs/screenshots/battle.png" height="240" alt="A battle against Starmen">
-  <img src="docs/screenshots/magicant.png" height="240" alt="Magicant">
+  <img src="docs/screenshots/battle.png" height="220" alt="A battle against Starmen">
+  <img src="docs/screenshots/magicant.png" height="220" alt="Magicant">
   <br>
-  <img src="docs/screenshots/graveyard.png" height="240" alt="The graveyard">
-  <img src="docs/screenshots/settings.png" height="240" alt="The Graphics settings">
+  <img src="docs/screenshots/graveyard.png" height="220" alt="The graveyard">
+  <img src="docs/screenshots/settings.png" height="220" alt="The EarthBound Features page in Settings">
 </p>
 
 ## Features
 
-Anything that changes how the game plays is an option, and it's off until
-you turn it on. The [settings guide](docs/SETTINGS.md) covers each one.
-
-- **Gameplay**: autosave, a full map of every area, a choice of how
-  running works, adjustable encounter rate, EXP and money, and party
-  members who join near your level.
-- **EarthBound features**: enemies you can see on the map, a rolling HP
-  meter, a Talk button, item storage with Minnie over the phone, instant
-  wins against weak enemies, unequipping, buying several items at once, an
-  info bar in menus and preset names.
-- **Second screen**: on another monitor, or a dual-screen Android
-  handheld's other screen: a live map you can drag and zoom, your party's
-  stats, melodies and EXP to the next level, and their items and money.
-  Items used from there show their messages there too.
-- **Graphics**: any aspect ratio from 4:3 to 21:9, pixel-perfect or
-  fit-to-window scaling, scanline, CRT, rounded-edge and LCD filters, TV-accurate colours,
-  composite video, EarthBound-style window colours, smooth motion on high refresh rate screens, and no
-  sprite flicker.
-- **Audio**: stereo, softer or richer tone, and drums that keep playing in
-  menus.
-- **Controls**: remappable keyboard and gamepad, rumble, fast-forward
-  and on-screen touch controls.
-- **Touch and mouse**: tap or click where you want to go and the party
-  walks there; tap people to talk, doors to go in, and menus, shops and
-  battles to choose. See [Playing with touch or a mouse](#playing-with-touch-or-a-mouse).
-- **Accessibility**: reduced flashing, no screen shake, colour-blind
-  filters and toggle running.
-- **Mods**: patches, readable data files, replacement music and Lua
-  scripts; see [Mods](#mods).
-- **Translations**: Settings and the port's own text, from a plain text
-  file.
-
-### New in this port
+Anything that changes how the game plays is off until you turn it on. The
+[settings guide](docs/SETTINGS.md) explains every option.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/enemies.png" width="400" alt="UFOs, a hippie and a stump near Ninten and Lloyd"><br><b>Visible enemies</b>: EarthBound's enemies on the map</td>
+    <td align="center"><img src="docs/screenshots/enemies.png" width="400" alt="UFOs, an eagle, a hippie and a stump near Ninten and Lloyd"><br><b>Visible enemies</b>: see them coming, or sneak up on them</td>
     <td align="center"><img src="docs/screenshots/rolling.gif" width="400" alt="Lloyd's HP rolling down after big hits, then up again as Ninten heals him"><br><b>Rolling HP</b>: heal before it reaches 0</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/map.png" width="400" alt="The new map of Reindeer"><br><b>Map</b>: every area, drawn from the game</td>
-    <td align="center"><img src="docs/screenshots/phone.png" width="400" alt="Who would you like to call? Dad or Minnie"><br><b>Phone storage</b>: Minnie keeps your items</td>
+    <td align="center"><img src="docs/screenshots/map.png" width="400" alt="The new map of Reindeer"><br><b>New map</b>: works nearly everywhere, even indoors</td>
+    <td align="center"><img src="docs/screenshots/phone.png" width="400" alt="Who would you like to call? Dad or Minnie"><br><b>Phone storage</b>: call Minnie to store items or get them back</td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/second_screen.png" width="820" alt="Merrysville, and the second screen's map of it"><br><b>Second screen</b>: a live map, stats and items on another screen</td>
+    <td align="center" colspan="2"><img src="docs/screenshots/second_screen.png" width="820" alt="Merrysville, and the second screen's map of it"><br><b>Second screen</b>: a live map, stats and items on another monitor,<br>or on the other screen of a dual-screen Android handheld</td>
   </tr>
 </table>
 
+**More from EarthBound** (in Settings > Gameplay > EarthBound Features)
+
+- Beat weak enemies at once, without a battle.
+- Talk to people and check things with one button.
+- See what equipment will do before you buy it.
+- Take equipment off without swapping it for something else.
+- Pass new items to whoever has room when someone's Goods are full.
+- Pick from preset names for the party.
+
+**Gameplay**
+
+- Autosave in new areas, after battles and every five minutes.
+- Have more random battles, fewer or none, and more or less EXP and money.
+- Speed up battles, with much less waiting between moves.
+- Buy several of an item at once.
+- Have Ana, Lloyd and Teddy join close to Ninten's level.
+
+**Picture and sound**
+
+- Widescreen, or any shape from 4:3 (an old TV) to 21:9 (an ultrawide
+  monitor).
+- Filters that make it look like an old TV or a handheld, and a choice of
+  colours.
+- Smoother scrolling as you walk, on screens faster than 60 Hz.
+- No sprite flicker, if you'd rather not have it.
+- Stereo, and drums that keep playing in menus.
+
+**Controls and accessibility**
+
+- Play with a keyboard, gamepad, touchscreen or mouse, with rumble,
+  fast-forward and buttons you can change.
+- Turn down the flashing, turn off screen shake, use colour-blind filters,
+  or tap to run instead of holding the button.
+
 ## Getting started
 
-1. **Get the port.** Download it for Windows, Linux, macOS or Android from
-   [Releases](../../releases) (once
-   the first one is out), or [build it yourself](#building).
-2. **Choose your ROM.** On a computer, put your `.nes` file in the same
-   folder as the program, under any name: the port finds it and checks it's
-   a supported ROM. If it can't find one, it asks you to pick the file, and
-   remembers it.
-3. **Play.** Open Settings with **Esc** (or Android's **Back**), or on a
-   gamepad with **Select** on the title and file select, and **Setup** in
-   the game's command menu.
+### 1. Get the port
 
-Your save is kept next to the program in `pollyanna.srm`, the same format
-emulators use, so you can carry on from an existing save. Settings are kept
-in `pollyanna.ini`.
+Download it from [Releases](../../releases). If nothing is there yet, you
+can [build it yourself](#building).
+
+| System | Download | Runs on |
+|---|---|---|
+| Windows | `ProjectPollyanna-windows-x64.zip` | 64-bit Windows |
+| Linux | `ProjectPollyanna-linux-x64.tar.gz` | 64-bit Ubuntu 22.04, or anything as recent |
+| macOS | `ProjectPollyanna-macos.tar.gz` | macOS 11 or later, Apple Silicon or Intel |
+| Android | `ProjectPollyanna-android.apk` | Android 5.0 or later |
+
+On a computer, unpack it into a folder of its own. On Android, open the
+`.apk` to install it.
 
 <details>
-<summary>Supported ROMs</summary>
+<summary>If your system won't open it</summary>
 
-The port recognises a ROM by its contents, so it doesn't matter if the
-header is missing or wrong.
+The downloads aren't signed, so your system may not trust them the first
+time.
 
-| Dump | MD5 |
+- **Windows**: choose **More info**, then **Run anyway**.
+- **macOS**: go to **System Settings > Privacy & Security** and choose
+  **Open Anyway**.
+- **Android**: allow your browser or file manager to install apps when it
+  asks.
+
+</details>
+
+### 2. Add your ROM
+
+- **On a computer**, put your `.nes` file in the same folder as the
+  program. The name doesn't matter. If the port can't find a ROM it can
+  use, it asks you to choose one, and remembers it.
+- **On Android**, the app asks you to choose the file the first time, and
+  keeps its own copy.
+
+### 3. Play
+
+Open **ProjectPollyanna** and play. When you want to turn on some extras,
+open Settings:
+
+- **Keyboard**: Esc, at any time.
+- **Gamepad**: Select on the title screen or the file select. In a game,
+  choose **Setup** in the command menu.
+- **Android**: Back, or the SETTINGS button on the screen.
+
+### Your save
+
+On a computer, your save is `pollyanna.srm`, next to the program, and your
+settings are in `pollyanna.ini`. To carry on from an emulator, copy its save
+file (it ends in `.srm`) next to the program and rename it `pollyanna.srm`
+before you start.
+
+On Android, both are kept inside the app. Updating the app keeps them;
+uninstalling it deletes them.
+
+### Supported ROMs
+
+The US release, the US prototype, EarthBound Zero and the Japanese MOTHER
+all work.
+
+<details>
+<summary>The exact versions</summary>
+
+An MD5 is a file's fingerprint; you only need it if your ROM isn't accepted.
+Yours may differ if its header (the first few bytes, which describe the
+cartridge) is missing or wrong. That's fine: the port checks the rest.
+
+| ROM | MD5 |
 |---|---|
 | EarthBound Beginnings (USA, Europe) (Virtual Console), NES 2.0 | `54387b6e68142d69083a38b437196450` |
 | US prototype, iNES | `5bacf7ba94c539a1caf623dbe12059a3` |
@@ -118,9 +180,27 @@ header is missing or wrong.
 | MOTHER (Japan), iNES | `bf1e0bc9c390fdbb2b3ca22d784db7d2` |
 | MOTHER (Japan) (Virtual Console) | `68f319a580eaded6b4fa73921bad6901` |
 
-To play MOTHER (Japan), pick it the first time you start the port, or set
-`rom = ...` in `pollyanna.ini`. The menus switch to Japanese; see
-[docs/JAPANESE.md](docs/JAPANESE.md).
+</details>
+
+<details>
+<summary>Playing MOTHER (Japan)</summary>
+
+On a computer, put it in the program's folder instead of a US ROM. If
+you've already played another version, set `rom = ...` in `pollyanna.ini` to
+its file name. On Android, choose it when the app first asks.
+
+A few things are different:
+
+- Settings is in Japanese.
+- B shows the party's stats, and Start and Select do nothing on the map.
+  There's no running unless you turn it on under Settings > Gameplay >
+  Running; then hold Start or Select.
+- There's no Setup command, so the gamepad's top button (Y on Xbox) opens
+  Settings.
+- Some extras are only for the US version; the settings guide
+  [lists them](docs/SETTINGS.md#mother-japan).
+
+There's more in [docs/JAPANESE.md](docs/JAPANESE.md).
 
 </details>
 
@@ -128,111 +208,122 @@ To play MOTHER (Japan), pick it the first time you start the port, or set
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Move | Arrows / WASD | D-pad / left stick |
-| A (confirm) | X / Enter | South button |
-| B (cancel) | Z / Backspace | East button |
-| Start | Space | Start |
-| Select (map) | Tab / Right Shift | Back |
-| Talk | C | Left shoulder |
-| Fast-forward (hold) | ` | Right trigger |
+| Move | Arrow keys or WASD | D-pad or left stick |
+| A: confirm, open the command menu | X or Enter | Bottom button (A on Xbox) |
+| B: cancel, hold to run | Z or Backspace | Right button (B on Xbox) |
+| Start: map (outdoors) | Space | Start |
+| Select: party stats | Tab or Right Shift | Select / Back |
+| Talk or check (once **Talk button** is on) | C | Left shoulder button |
+| Fast-forward (hold) | `` ` `` | Right trigger |
 | Fullscreen | F11 | |
-| Settings | Esc (anywhere), or Select on the title and file select | Back on the title and file select |
+| Settings | Esc | See [Play](#3-play) |
 
-In a game, Settings is also the game menu's Setup command. MOTHER (Japan)
-has no Setup, so there the gamepad's top face button (Y on Xbox) opens it
-anywhere. You can change any of these under Settings > Controls.
+You can change the keys and buttons under **Settings > Controls**. While
+you're in a game, **Settings > Gameplay** also lets you choose what B, Start
+and Select do.
 
 ### Playing with touch or a mouse
 
-You can play the whole game without a keyboard or gamepad:
+You can play the whole game without a keyboard or a gamepad.
 
-- **Walk** by tapping or clicking a spot; the party finds its way round
-  walls and people. Hold and drag to keep them following.
-- **Talk or check** by tapping a person or thing. The party walks up to
-  them, across a shop's counter if need be.
-- **Go through doors and stairs** by tapping them.
-- **Menus, shops, battles and naming**: tap a choice. Tap outside the
-  windows to go back (or right-click), and tap to go on through messages.
-- **MENU, SETTINGS and TURBO** buttons appear along the top: the game's
-  command menu, the port's settings and fast-forward.
+- **Walk**: tap or click where you want to go, and the party finds its way
+  there. Hold and drag, and they follow.
+- **Talk or check**: tap a person or a thing.
+- **Go inside**: tap a door or stairs.
+- **Menus, shops and battles**: tap a choice. Tap outside the windows, or
+  right-click, to go back.
+- **Messages**: tap to go on.
 
-On Android the on-screen D-pad and buttons show too; Settings > Controls >
-Touch controls keeps them on for good, or turns them off. Any key or
-gamepad button takes over at once.
+Once you play this way, three buttons show along the top: MENU (the command
+menu), SETTINGS and TURBO (fast-forward).
+
+Android also has an on-screen D-pad and buttons. They hide when you use a
+gamepad; **Settings > Controls > Touch controls** can keep them on, or turn
+them off.
 
 ## Mods
 
-Put a mod in a `mods` folder next to the program, turn it on under
-Settings > Mods and restart. A mod is a `.bps` or `.ips` patch, or a
-folder of readable data files, a patch, a Lua script, or a mix. Your ROM
-file is never changed: patches are applied in memory each time the game
-starts.
+Mods work in the Windows, Linux and macOS versions. To add one:
 
-- **MOTHER 25th Anniversary Edition** works, rebalance and all, fitted to
-  widescreen ([notes](docs/MOD_NOTES.md)). Leave Encounters, EXP and Money
-  on Normal to play a mod's balance as intended.
-- **MOTHER Restored** (the fan translation and restored graphics) works
-  too ([notes](docs/MOTHER_RESTORED.md)).
+1. Put it in a folder called `mods`, next to the program.
+2. Turn it on under **Settings > Mods**.
+3. Restart the game.
 
-**Making mods** needs no ROM editor: `ProjectPollyanna --export-data
-"My data"` writes the game's enemies, items, battles, dialogue, graphics,
-map and music list as files you can edit, and a `music` folder of
-`.ogg`, `.mp3` or `.wav` files replaces songs. Lua scripts add new
-mechanics. The [modding guide](docs/MODDING.md) covers all of it, with
-[examples](examples/mods).
+A mod can be a `.bps` or `.ips` patch, or a folder with changed data, music
+or scripts in it. Your ROM file is never changed. Mods aren't made to go
+together, so it's safest to use one at a time.
 
-**Translating** the port's own text (Settings and the second screen) takes
-a plain text file per language: see [TRANSLATING.md](docs/TRANSLATING.md).
+Two big ones are known to work:
+
+- **MOTHER 25th Anniversary Edition**: new graphics and rebalanced battles.
+  Leave Encounters, EXP and Money on Normal to play it as its author meant.
+  ([Notes](docs/MOD_NOTES.md))
+- **MOTHER Restored**: a new translation and restored graphics.
+  ([Notes](docs/MOTHER_RESTORED.md))
+
+**Making your own** doesn't need a ROM editor. The port can write out the US
+game's enemies, items, battles, dialogue, graphics and map as files you can
+open and edit. You can also replace the music, and add new mechanics with
+Lua scripts. The [modding guide](docs/MODDING.md) shows how, and there are
+[examples](examples/mods) to start from.
+
+**Translating** Settings and the port's other text takes one text file per
+language. See the [translation guide](docs/TRANSLATING.md).
 
 ## Building
 
-SDL3 is downloaded and built automatically.
+You need Git, CMake 3.22 or later, and the tools for your system. SDL3 and
+the other libraries are downloaded for you.
 
-| Platform | Needs | Command |
+| System | You also need | Command |
 |---|---|---|
-| Windows | Visual Studio 2022 Build Tools, CMake 3.24+, Ninja, Git | `build.cmd` |
-| Linux | C compiler, CMake 3.24+, Git, SDL3's dev packages (see `build-linux.sh`) | `./build-linux.sh` |
-| macOS | Xcode command line tools, CMake 3.24+, Git | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build` |
-| Android | Android SDK and NDK | `cd android && ./gradlew assembleRelease` |
+| Windows | Visual Studio 2022 Build Tools (C++), Ninja | `build.cmd` |
+| Linux | A C compiler and the packages listed in [`build-linux.sh`](build-linux.sh) | `./build-linux.sh` |
+| macOS | Xcode command line tools | `cmake -S . -B build && cmake --build build` |
+| Android | JDK 17, and the Android SDK with its NDK and CMake 3.22.1 | `cd android && ./gradlew assembleRelease` |
 
-The program ends up in `build/bin` (on Android, as an APK).
-[docs/DEVELOPING.md](docs/DEVELOPING.md) covers the code layout, symbol
-regeneration and headless testing, and [docs/TESTING.md](docs/TESTING.md)
-is what to try on real devices.
+The program ends up in `build/bin`, and the Android app in
+`android/app/build/outputs/apk/release`.
+
+For working on the code, see [docs/DEVELOPING.md](docs/DEVELOPING.md). For
+what to try on real devices, see [docs/TESTING.md](docs/TESTING.md).
 
 ## Credits
 
 - [mother-main](https://github.com/Nathan-R-Og/mother) by Nathan-R-Og and
-  contributors, the disassembly this port is based on. `src/generated/`
-  contains its label names and their addresses in each ROM, and the
-  Japanese menus use its kana table. The disassembly itself isn't included.
+  contributors: the disassembly this port is based on. The port uses its
+  label names, their addresses in each ROM (`src/generated/`) and its kana
+  table. The disassembly itself isn't included.
 - [Phase Distorter](https://github.com/TheRunaway5/phase-distorter) by
-  TheRunaway5 (MIT licence), a native port of EarthBound, and the
-  EarthBound disassembly: the references for how Visible enemies and
-  Rolling HP behave. No code is copied from them.
-- [Lua](https://www.lua.org/) 5.4 (MIT licence) for mod scripts.
-- [dr_wav and dr_mp3](https://github.com/mackron/dr_libs) by David Reid
-  (public domain or MIT-0) and [stb_vorbis](https://github.com/nothings/stb)
-  by Sean Barrett (public domain or MIT), to play mods' music files.
+  TheRunaway5 (MIT licence), a native port of EarthBound, and the EarthBound
+  disassembly: the references for how Visible enemies and Rolling HP behave.
+  No code is copied from them.
 - [Lola Retro](https://github.com/zoran123456/lola-retro) by Zoki (MIT
-  licence), the CRT filter. Its shaders are in `third_party/lola-retro`
-  and built for the GPU by `tools/lola/make_shaders.py`.
-- MOTHER Restored by pancakes, with Tomato's MOTHER 1+2 fan translation and
-  Easy Ring design: supported as a mod; its patch is not included and
-  comes from [Romhacking.net](https://www.romhacking.net/).
+  licence): the CRT filter and TV signals. Its shaders are in
+  `third_party/lola-retro`.
 - [SDL3](https://libsdl.org/) (zlib licence), including its Android Java
   files in `android/`.
-- The icon and logo use the Earth from MOTHER's 1989 box art, which is in
-  the public domain on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:MOTHER_1989_Boxart_(Nintendo).png):
-  it's NASA's Blue Marble photo, upside down. The lettering is set in
-  Poster Gothic ATF, the typeface used in MOTHER's logo.
+- [Lua](https://www.lua.org/) 5.4 (MIT licence), for mods' scripts.
+- [dr_wav and dr_mp3](https://github.com/mackron/dr_libs) by David Reid
+  (public domain or MIT-0) and [stb_vorbis](https://github.com/nothings/stb)
+  by Sean Barrett (public domain or MIT), for mods' music.
+- MOTHER Restored by pancakes, with Tomato's MOTHER 1+2 fan translation and
+  Easy Ring design. It's supported as a mod; its patch isn't included and
+  comes from [Romhacking.net](https://www.romhacking.net/).
+- The Earth in the icon and logo is from MOTHER's 1989 box art, which is in
+  the public domain on
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:MOTHER_1989_Boxart_(Nintendo).png):
+  it's NASA's Blue Marble photo, upside down. The lettering is Poster Gothic
+  ATF, the typeface used in MOTHER's logo.
 
 ## Legal
 
-Project Pollyanna's own code is under the [MIT licence](LICENSE); the
-libraries in Credits keep their own licences. This is a free fan project and is not for sale. None of the game's data
-(graphics, music, text or maps) is included; it all comes from your own
+This is a free fan project and is not for sale. It includes none of the
+game's data (graphics, music, text or maps); all of that comes from your own
 legally obtained copy. Please don't ask for ROMs or share them.
+
+Project Pollyanna's own code is under the [MIT licence](LICENSE). The
+libraries listed in Credits keep their own licences.
 
 MOTHER and EarthBound are trademarks of Nintendo. This project is not
 affiliated with or endorsed by Nintendo, Ape, HAL Laboratory or Shigesato
