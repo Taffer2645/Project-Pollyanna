@@ -1,0 +1,13 @@
+WAIT 90
+SCREENSHOT build/out/f_start.bmp
+HOLD DOWN
+WAIT 64
+RELEASE DOWN
+WAIT 20
+SCREENSHOT build/out/f_down.bmp
+HOLD RIGHT
+WAIT 64
+RELEASE RIGHT
+WAIT 20
+SCREENSHOT build/out/f_right.bmp
+EXIT 0

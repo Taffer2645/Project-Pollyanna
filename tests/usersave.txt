@@ -1,0 +1,5 @@
+WAIT 90
+SCREENSHOT build/out/u1.bmp
+WAIT 200
+SCREENSHOT build/out/u2.bmp
+EXIT 0

@@ -1,0 +1,7 @@
+WAIT 2
+SCREENSHOT build/out/start.bmp
+HOLD DOWN
+WAIT 40
+RELEASE DOWN
+SCREENSHOT build/out/down40.bmp
+EXIT 0

@@ -1,0 +1,13 @@
+# A message is replaced as a whole. A line holds 22 characters
+# (a name like {nintenName} takes as many as the name has).
+
+[MYHOME_JUICE]
+*{nintenName}, monsters
+ are tougher now.
+ Drink this first.
+{pause}*Go easy out there,
+ all right?
+
+[B_APPROACH]
+{attacker}
+wants a fight!{end}

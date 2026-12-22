@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in the port doesn't work or doesn't match the original game.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Please don't attach or link a ROM**, or ask
+        where to get one. A save file (`pollyanna.srm`) is welcome: it
+        contains no game data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what you expected instead (what the original game does, if you know).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: Where you were and what you did. A screenshot helps.
+      placeholder: |
+        1. Load the save in Merrysville
+        2. Talk to the man by the station
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: rom
+    attributes:
+      label: ROM
+      options:
+        - EarthBound Beginnings (US)
+        - US prototype
+        - Earthbound Zero
+        - MOTHER (Japan)
+        - MOTHER (Japan) (Virtual Console)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: mods
+    attributes:
+      label: Mods turned on
+      description: From Settings > Mods, or "none".
+      placeholder: none
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux
+        - Steam Deck
+        - macOS
+        - Android phone or tablet
+        - Android handheld
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release you downloaded (or the commit, if you built it).
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings
+      description: Optional. Drag `pollyanna.ini` (next to the program on PC) and your save here, or paste any settings you changed.

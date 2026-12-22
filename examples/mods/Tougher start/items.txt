@@ -1,0 +1,7 @@
+# Food is cheaper, to make up for it.
+
+[item 63]
+cost = 18
+
+[item 71]
+cost = 20

@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The game is the repository's own CMake project, built as libmain.so
+// (with SDL as libSDL3.so) and started by SDL's SDLActivity.
+android {
+    namespace = "org.libsdl.app"
+    compileSdkVersion 35
+    defaultConfig {
+        applicationId "org.projectpollyanna.port"
+        minSdkVersion 21
+        targetSdkVersion 35
+        // CI's run number, so every build installs over the one before.
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int)
+        versionName "1.0"
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_PLATFORM=android-21", "-DANDROID_STL=c++_static",
+                          // -PbuiltinRestored builds MOTHER Restored in (personal builds)
+                          "-DM1_BUILTIN_RESTORED=" + (project.hasProperty('builtinRestored') ? "ON" : "OFF")
+                abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            }
+        }
+    }
+    // Release signing key, kept out of the repository: CI writes it from
+    // the ANDROID_KEYSTORE_BASE64 secret and passes its passwords in the
+    // environment. Without one, release builds are signed with the
+    // standard debug key (installable, but not as an update to CI's).
+    def ks = System.getenv("POLLYANNA_KEYSTORE")
+    signingConfigs {
+        if (ks) {
+            pollyanna {
+                storeFile file(ks)
+                storePassword System.getenv("POLLYANNA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("POLLYANNA_KEY_ALIAS")
+                keyPassword System.getenv("POLLYANNA_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig ks ? signingConfigs.pollyanna : signingConfigs.debug
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path '../../CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+}

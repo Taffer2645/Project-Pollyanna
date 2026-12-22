@@ -1,0 +1,17 @@
+build/
+tools/disasm
+tools/cc65-src/
+*.nes
+*.srm
+*.sav
+pollyanna.ini
+mother1.ini
+/mods/
+/MOTHER Restored/
+*.bps
+*.ips
+# Your own copy of MOTHER Restored for personal builds (not shared)
+/assets/mods/
+/base_roms/
+/build-dbg/
+__pycache__/

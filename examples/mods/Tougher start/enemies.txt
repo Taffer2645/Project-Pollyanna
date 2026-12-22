@@ -1,0 +1,33 @@
+# Only what this mod changes: everything else stays as in the game.
+# (--export-data writes every enemy, with all its values.)
+
+[enemy 44]
+hp = 30
+offense = 12
+exp = 6
+money = 8
+
+[enemy 45]
+hp = 26
+offense = 9
+exp = 4
+money = 12
+
+[enemy 46]
+hp = 44
+offense = 15
+exp = 20
+money = 30
+
+[enemy 48]
+name = Megapede
+hp = 20
+offense = 6
+exp = 3
+money = 3
+
+[enemy 88]
+hp = 24
+offense = 11
+exp = 8
+money = 16

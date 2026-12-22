@@ -1,0 +1,35 @@
+cmake_policy(SET CMP0057 NEW) # if(... IN_LIST ...) in script mode
+# Writes OUT, a C file holding the patch files in PATCHES (a ;-list, may be
+# empty) as byte arrays, so the built exe has every mod feature available
+# without a mods folder. Run by CMakeLists.txt at build time; the patches
+# themselves stay out of the repository.
+set(body "#include <stddef.h>\n#include <stdint.h>\n\n")
+set(table "")
+set(sizes "")
+set(i 0)
+set(seen "")
+foreach(p IN LISTS PATCHES)
+    file(MD5 "${p}" md5)  # the same patch in two folders is embedded once
+    if(md5 IN_LIST seen)
+        continue()
+    endif()
+    list(APPEND seen ${md5})
+    file(READ "${p}" hex HEX)
+    string(LENGTH "${hex}" n)
+    math(EXPR n "${n} / 2")
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," hex "${hex}")
+    string(APPEND body "static const uint8_t k_patch${i}[] = {${hex}};\n")
+    string(APPEND table "k_patch${i}, ")
+    string(APPEND sizes "${n}u, ")
+    math(EXPR i "${i} + 1")
+endforeach()
+if(i EQUAL 0)
+    string(APPEND body "const uint8_t *const g_embedded_patches[1] = {0};\n")
+    string(APPEND body "const size_t g_embedded_patch_sizes[1] = {0};\n")
+else()
+    string(APPEND body "const uint8_t *const g_embedded_patches[] = {${table}};\n")
+    string(APPEND body "const size_t g_embedded_patch_sizes[] = {${sizes}};\n")
+endif()
+string(APPEND body "const int g_embedded_patch_count = ${i};\n")
+file(WRITE "${OUT}.tmp" "${body}")
+file(COPY_FILE "${OUT}.tmp" "${OUT}" ONLY_IF_DIFFERENT)
