@@ -14,6 +14,7 @@
 #include "game/overworld.h"
 #include "rom/rom.h"
 #include "platform/config.h"
+#include "gfx/lang.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -45,6 +46,15 @@ static void name_of(uint8_t id, char *out) {
     out[n] = 0;
 }
 
+/* The bytes of the first `cells` characters of s (UTF-8: a translation's
+ * may be longer), or of all of it. */
+static int first_cells(const char *s, int cells) {
+    int k = 0;
+    for (; s[k]; k++)
+        if ((s[k] & 0xc0) != 0x80 && !cells--) break;
+    return k;
+}
+
 static int can_equip(uint8_t id, uint8_t item) {
     const uint8_t users = item_byte(item, 2) & 0x3f;
     return (users & prg8(BANK_PlayerUsableBitfieldLUT, CPU_PlayerUsableBitfieldLUT + id)) != 0;
@@ -69,11 +79,11 @@ static int goods_text(uint8_t id, uint8_t item, char *out, size_t n) {
     if (!item || !id) return 0;
     const uint8_t power = item_byte(item, 3);
     if (!power) return 0;
-    if (!can_equip(id, item)) { snprintf(out, n, "Cannot be equipped"); return 1; }
+    if (!can_equip(id, item)) { snprintf(out, n, "%s", lang_tr("Cannot be equipped")); return 1; }
     unsigned now, after;
     const char *stat = equip_effect(id, item, &now, &after);
-    if (!stat) { snprintf(out, n, "Pendant: worn for protection"); return 1; }
-    snprintf(out, n, "Equip: %s %u to %u", stat, now, after);
+    if (!stat) { snprintf(out, n, "%s", lang_tr("Pendant: worn for protection")); return 1; }
+    snprintf(out, n, lang_tr("Equip: %s %u to %u"), lang_tr(stat), now, after);
     return 1;
 }
 
@@ -88,7 +98,7 @@ static int shop_text(uint8_t item, char *out, size_t n) {
         unsigned now, after;
         const char *s = equip_effect(id, item, &now, &after);
         if (!s) continue;
-        if (!stat) { stat = s; len = (size_t)snprintf(out, n, "%s", s[0] == 'O' ? "Off" : "Def"); }
+        if (!stat) { stat = s; len = (size_t)snprintf(out, n, "%.*s", first_cells(lang_tr(s), 3), lang_tr(s)); } /* Off, Def */
         char name[8];
         name_of(id, name);
         /* Better, worse or the same as what they wear now, and by how
@@ -104,7 +114,7 @@ static int shop_text(uint8_t item, char *out, size_t n) {
     }
     if (!stat) {
         if (item_byte(item, 3) >> 6 == 3) return 0;
-        snprintf(out, n, "No one here can equip it");
+        snprintf(out, n, "%s", lang_tr("No one here can equip it"));
     }
     return 1;
 }
@@ -112,7 +122,7 @@ static int shop_text(uint8_t item, char *out, size_t n) {
 static int psi_text(uint8_t id, uint8_t entry, char *out, size_t n) {
     if (entry < 0xc0 || !id) return 0;
     const uint8_t cost = prg8(BANK_PSI_Data, CPU_PSI_Data + (entry - 0xc0) * 8u + 7);
-    snprintf(out, n, "PP cost: %u", cost);
+    snprintf(out, n, lang_tr("PP cost: %u"), (unsigned)cost);
     return 1;
 }
 
@@ -128,11 +138,12 @@ static uint32_t exp_for_next(uint8_t id, uint8_t level) {
 static int state_text(uint8_t id, char *out, size_t n) {
     if (!id || id > 7) return 0;
     const uint8_t level = member(id, 0x10);
-    const char *start = g_config.unequip ? "  Start: Unequip" : "";
-    if (level >= 99) { snprintf(out, n, "Top level%s", start); return 1; }
+    const char *gap = g_config.unequip ? "  " : "", *start = g_config.unequip ? lang_tr("Start: Unequip") : "";
+    if (level >= 99) { snprintf(out, n, "%s%s%s", lang_tr("Top level"), gap, start); return 1; }
     const uint32_t exp = member(id, 0x11) | (uint32_t)member(id, 0x12) << 8 | (uint32_t)member(id, 0x13) << 16;
     const uint32_t need = exp_for_next(id, level);
-    snprintf(out, n, "Next lv %lu%s", (unsigned long)(need > exp ? need - exp : 0), start);
+    const int k = snprintf(out, n, lang_tr("Next lv %u"), (unsigned)(need > exp ? need - exp : 0));
+    if (k > 0 && (size_t)k < n) snprintf(out + k, n - (size_t)k, "%s%s", gap, start);
     return 1;
 }
 
@@ -142,7 +153,7 @@ extern int g_shop_list_open; /* commands.c B19_1814 */
 /* At most 31 characters: the width of the bar. */
 int info_bar_text(char *out, size_t n) {
     if (!info_text(out, n)) return 0;
-    if (n > 31) out[31] = 0;
+    out[first_cells(out, 31)] = 0;
     return 1;
 }
 

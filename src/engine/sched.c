@@ -46,12 +46,12 @@ static void (*s_jump)(void);
 void sched_request_jump(void (*fn)(void)) { s_jump = fn; }
 
 void (*g_frame_hook)(void);
+static int s_in_hook;
 
 void sched_wait_frame(void) {
     g_game_frames++;
     SDL_SignalSemaphore(s_to_host);
     SDL_WaitSemaphore(s_to_game);
-    static int s_in_hook;
     if (g_frame_hook && !s_in_hook && !s_stop) {
         s_in_hook = 1;
         g_frame_hook();
@@ -60,6 +60,7 @@ void sched_wait_frame(void) {
     if (s_jump && !s_stop) {
         void (*fn)(void) = s_jump;
         s_jump = NULL;
+        s_in_hook = 0; /* (fn may leave from inside the hook, for good) */
         fn();
     }
     if (s_stop) {

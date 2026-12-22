@@ -1,4 +1,5 @@
 #include "rom/rom.h"
+#include "platform/files.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +34,7 @@ static uint32_t fnv1a(const uint8_t *p, size_t n) {
 #define JP_VC_PAYLOAD_FNV 0x6A820E03u
 
 static int read_image(const char *path, uint8_t **image, size_t *payload, char *err, size_t err_len) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen_utf8(path, "rb");
     if (!f) { snprintf(err, err_len, "Could not open ROM: %s", path); return 0; }
     fseek(f, 0, SEEK_END);
     const long n = ftell(f);

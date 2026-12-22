@@ -16,6 +16,9 @@ in the [modding guide](MODDING.md#data-files).
    ProjectPollyanna --export-lang es.txt
    ```
 
+   On Windows, run it from a terminal (a Command Prompt or PowerShell in
+   the program's folder), which is where it prints.
+
    Each line is the English, ` = `, then the text to show. In the file
    written, the right-hand side is the English again (or the language
    in use, if you export with one chosen, so you can carry on with one).
@@ -45,17 +48,20 @@ in the [modding guide](MODDING.md#data-files).
 - Settings rows, values and the second screen's labels: about as long as
   the English. Nothing but a hint can be longer than 28 characters (the
   inside of the Settings window).
-- Hints (the line or two under the Settings rows): two lines of 28; they
-  wrap at spaces.
+- Hints (the line or two under the Settings rows): two lines of 29; they
+  wrap at spaces, so a long word can leave the first line short.
+- `Next lv %u` and `Start: Unequip` share one line of 31 characters, the
+  number (up to 6 digits) included.
 - `%s` (a key or button name) and `%u` (a number) are filled in by the
-  program: keep each one.
+  program: keep each one, in the same order. On those lines a percent sign
+  is written `%%`. A line that doesn't match shows in English.
 
 ## Characters
 
 The text is drawn in the game's own font, so it has what that font has:
 
 - **EarthBound Beginnings (US)**: A-Z, a-z, 0-9, space and
-  `! ? . , : ; - / ( ) " ' $ +`. The port adds accented letters: a, e, i,
+  `! ? . , : ; - / ( ) " ' $ + %`. The port adds accented letters: a, e, i,
   o and u with an acute, grave, circumflex or diaeresis accent; a, o and n
   with a tilde; a with a ring; c with a cedilla; y with a diaeresis; ß;
   and ¡ and ¿ (capitals too, but the accent there is one pixel tall).
@@ -68,5 +74,6 @@ The text is drawn in the game's own font, so it has what that font has:
 The Japanese that Auto shows with MOTHER (Japan) is built into the
 program from `tools/mods/gen_options_jp.py`, which also lists every
 string the port translates (what `--export-lang` writes). New text in the
-port needs a line there; the script checks every kana is in the game's
+port needs a line there (`None` where there is no Japanese yet: it shows in
+English); the script checks every kana is in the game's
 font and regenerates `src/gfx/options_jp.c`.

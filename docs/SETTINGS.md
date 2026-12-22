@@ -133,6 +133,8 @@ conversation or a scene).
   enemies in it blink three times and go, and you can't be touched for 2
   seconds (you walk through enemies then, and stay untouchable until
   you're clear of them). Enemies don't stand on doors, stairs or holes.
+  While a used Repel Ring lasts, a group too weak for Ninten's level blinks
+  away when it touches you instead of fighting, for one of its charges.
   Each area keeps its own enemies, drawn from their battle
   pictures in your ROM, and Encounters still sets how many. MOTHER's
   enemies have no level, so an enemy runs away when the weakest standing
@@ -216,8 +218,8 @@ conversation or a scene).
     game's own Goods menu shows them on the game's screen as usual
     (with MOTHER (Japan), always there).
 
-  Closing the window turns the setting off. F11 with it in front makes it
-  fill its monitor. Unplugging the other monitor closes it; it comes back
+  Closing the window turns the setting off. The Fullscreen key (F11) with it
+  in front makes it, and not the game, fill its monitor. Unplugging the other monitor closes it; it comes back
   when the monitor does. On Android it is a picture on the other screen
   that you touch (no closing or F11); leaving the app takes it off the
   other screen until you come back, and touching it leaves the controls
@@ -393,5 +395,10 @@ that one does something else.
 Everything above is also in `pollyanna.ini` next to the program, with a
 comment on each line; edit it while the game is closed. Saves go to
 `pollyanna.srm` next to the program (the battery format emulators use, so an
-existing `.srm` can be copied in), written whenever the game saves and when
-you quit.
+existing `.srm` can be copied in), written whenever the game saves; quitting
+without saving leaves it alone. If the file is cut short (the PC went off
+while it was being copied, say), the game says so, plays the saves that are
+still whole, and keeps the damaged file as `pollyanna.srm.damaged`. Both stay next to the program whatever folder
+it is started from. (A folder it was started from before, with a save or
+settings of its own and none next to the program, stays in use; so does the
+starting folder when the program's can't be written to.)

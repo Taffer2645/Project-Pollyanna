@@ -2,6 +2,7 @@
  * graphics and map as text and PNG, and the same data for scripts. */
 #include "mods/moddata.h"
 #include "rom/rom.h"
+#include "platform/files.h"
 #include <SDL3/SDL.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -346,17 +347,22 @@ static void text_in(const uint8_t *img, int id, char *out, size_t n) {
     const size_t max = TEXT_HI - (size_t)at < MAX_TEXT ? TEXT_HI - (size_t)at : MAX_TEXT;
     decode(img + CHR_BASE + at, max, out, n);
 }
-void md_text(int id, char *out, size_t n) { text_in(g_rom.file, id, out, n); }
+static void md_text(int id, char *out, size_t n) { text_in(g_rom.file, id, out, n); }
+
+static const uint8_t *s_orig, *s_bare, *s_patched; /* moddata_begin's */
+
+/* Empty: $FF, in the ROM with every patch too (one put on after this mod
+ * would write over the text). */
+static int empty_at(unsigned i) { return g_rom.chr[i] == 0xff && (!s_patched || s_patched[CHR_BASE + i] == 0xff); }
 
 /* Room for len bytes of new text: the first run of $FF at least
  * FREE_RUN long (and len) in the dialogue's CHR, after its first byte
  * (so text before it keeps its end). -1 when there is none. */
 static long find_room(int len) {
-    const uint8_t *c = g_rom.chr;
     for (unsigned i = TEXT_LO; i < TEXT_HI;) {
-        if (c[i] != 0xff) { i++; continue; }
+        if (!empty_at(i)) { i++; continue; }
         unsigned j = i;
-        while (j < TEXT_HI && c[j] == 0xff) j++;
+        while (j < TEXT_HI && empty_at(j)) j++;
         /* Text is read 64 bytes at a time: none in the last 64 of CHR. */
         const unsigned end = j == TEXT_HI ? TEXT_HI - 64 : j;
         if (j - i >= FREE_RUN && end > i + 1 && end - (i + 1) >= (unsigned)len) return (long)(i + 1);
@@ -379,10 +385,30 @@ static const char *set_text(int id, const char *s, char *err, size_t errn) {
     e[2] = (uint8_t)((e[2] & ~1u) | ((rel >> 16) & 1u));
     return NULL;
 }
-const char *md_set_text(int id, const char *s) {
-    static char err[96];
+
+/* A message as text.txt writes it, to what the game's bytes say: {end} at
+ * its end leaves out the last line's break, which is there without it
+ * (a goto goes on elsewhere). Room for one more character needed. */
+static void as_written(char *s, size_t max) {
+    const size_t n = strlen(s);
+    if (n >= 5 && !SDL_strcasecmp(s + n - 5, "{end}")) s[n - 5] = 0;
+    else if ((!n || s[n - 1] != '\n') && !ends_with_goto(s) && n + 1 < max) { s[n] = '\n'; s[n + 1] = 0; }
+}
+
+void md_message(int id, char *out, size_t n) {
+    md_text(id, out, n);
+    if (msg_at(g_rom.file, id) < 0) return; /* none: "" */
+    const size_t k = strlen(out);
+    if ((!k || out[k - 1] != '\n') && !ends_with_goto(out) && k + 5 < n) memcpy(out + k, "{end}", 6);
+}
+const char *md_set_message(int id, const char *s) {
+    static char err[96], t[MAX_TEXT * 4];
     if (id < 0 || id >= g_msg_count) return "no such message";
-    return set_text(id, s, err, sizeof(err));
+    if (!*s && msg_at(g_rom.file, id) < 0) return NULL; /* none, as md_message has it: still none */
+    if (strlen(s) + 2 > sizeof(t)) return "too long";
+    memcpy(t, s, strlen(s) + 1);
+    as_written(t, sizeof(t));
+    return set_text(id, t, err, sizeof(err));
 }
 
 /* ---- Names ---------------------------------------------------------- */
@@ -409,13 +435,26 @@ static void name_in(const uint8_t *img, int t, int id, char *out, size_t n) {
 }
 void md_name(int t, int id, char *out, size_t n) { name_in(g_rom.file, t, id, out, n); }
 
-/* In place, no longer than the original's (in orig, the ROM before any
- * mod: a later mod's name may be as long as the first). */
-static const uint8_t *s_orig;
+/* A table points at a name that starts in bytes lo to hi of img. */
+static int name_starts_in(const uint8_t *img, unsigned lo, unsigned hi) {
+    for (int t = 0; t < MD_TABLES; t++)
+        for (int k = 0; k < md_count(t); k++) {
+            const unsigned at = name_at(img, t, md_first(t) + k, NULL);
+            if (at && at >= lo && at <= hi) return 1;
+        }
+    return 0;
+}
+
+/* In place, where the table points now (a patch may have moved it), and
+ * no longer than the game or a patch has it there: measured in s_bare, as
+ * an earlier mod's shorter name takes no room from a later one. Nor does
+ * a patch's, unless it put another name in what it left. */
 static const char *set_name(int t, int id, const char *s, char *err, size_t errn) {
-    int room = 0;
-    const unsigned at = valid_id(t, id) ? name_at(s_orig ? s_orig : g_rom.file, t, id, &room) : 0;
+    int room = 0, was = 0;
+    const unsigned at = valid_id(t, id) ? name_at(s_bare ? s_bare : g_rom.file, t, id, &room) : 0;
     if (!at) return "this one has no name";
+    if (s_orig && s_bare && name_at(s_orig, t, id, &was) == at && was > room &&
+        !name_starts_in(s_bare, at + 1, at + (unsigned)was)) room = was;
     uint8_t b[64];
     const int n = encode(s, b, (int)sizeof(b), err, errn);
     if (n < 0) return err;
@@ -495,12 +534,6 @@ static char *trim(char *s) {
     return s;
 }
 
-static char *load_text(const char *dir, const char *name) {
-    char path[1300];
-    snprintf(path, sizeof(path), "%s/%s", dir, name);
-    return SDL_LoadFile(path, NULL);
-}
-
 static int exists(const char *dir, const char *name) {
     char path[1300];
     snprintf(path, sizeof(path), "%s/%s", dir, name);
@@ -524,11 +557,21 @@ static void problem(const char *file, int line, const char *what) {
     if (!s_problems++) snprintf(s_problem, sizeof(s_problem), "%.60s: %.60s", at, what);
 }
 
-/* Lines of a file, [section] by [section]: calls entry(section, key,
- * value, line) for "key = value" lines. */
+/* A data file, or NULL when the mod has none (one that is there but can't
+ * be read is a problem). */
+static char *load_text(const char *dir, const char *name) {
+    char path[1300];
+    snprintf(path, sizeof(path), "%s/%s", dir, name);
+    char *b = load_text_file(path);
+    if (!b && exists(dir, name)) problem(name, 0, "can't read it");
+    return b;
+}
+
+/* A value: a whole number, in decimal or as 0x and hex. */
 static long number(const char *v, int *ok) {
     char *end;
-    const long n = strtol(v, &end, 0);
+    const char *d = v + (*v == '-' || *v == '+');
+    const long n = strtol(v, &end, d[0] == '0' && (d[1] == 'x' || d[1] == 'X') ? 16 : 10);
     *ok = end != v && !*trim(end);
     return n;
 }
@@ -537,7 +580,7 @@ static void apply_table(const char *dir, int t) {
     const char *file = k_tables[t].file, *what = k_tables[t].head;
     char *buf = load_text(dir, file);
     if (!buf) return;
-    int id = -1, line = 0;
+    int id = -1, line = 0, headed = 0;
     char err[96];
     for (char *ln = buf, *next; ln && *ln; ln = next) {
         next = strchr(ln, '\n');
@@ -545,7 +588,9 @@ static void apply_table(const char *dir, int t) {
         line++;
         char *s = trim(ln);
         if (!*s || *s == '#' || *s == ';') continue;
+        if (*s != '[' && !headed++) problem(file, line, "no [heading] above it");
         if (*s == '[') {
+            headed = 1;
             char kind[16];
             unsigned n = 0;
             id = sscanf(s, "[%15s %u", kind, &n) == 2 && !SDL_strcasecmp(kind, what) && valid_id(t, (int)n) ? (int)n : -1;
@@ -581,14 +626,20 @@ static void apply_table(const char *dir, int t) {
     SDL_free(buf);
 }
 
+/* A comment in text.txt. In a message # is a character of the game's, so
+ * only one alone, before a space, or in a rule (####) is one. */
+static int text_comment(const char *s) { return s[0] == '#' && (!s[1] || s[1] == ' ' || s[1] == '\t' || !strncmp(s, "####", 4)); }
+
 /* text.txt: [number name] headings, each followed by its text. A
  * message is its lines with a line break after each (newLine), ending
- * with stopText; {end} at the very end leaves out the last break. */
+ * with stopText; {end} at the very end leaves out the last break. A
+ * heading with a # before it is a message left out, with the lines like
+ * it under it. */
 static void apply_text(const char *dir) {
     char *buf = load_text(dir, "text.txt");
     if (!buf) return;
     static char body[MAX_TEXT * 4], was[MAX_TEXT * 4];
-    int id = -1, line = 0, start = 0;
+    int id = -1, line = 0, start = 0, headed = 0, cut = 0, left_out = 0;
     size_t k = 0;
     char err[96];
     for (char *ln = buf, *next;; ln = next) {
@@ -603,13 +654,12 @@ static void apply_text(const char *dir) {
             if (n && s[n - 1] == '\r') s[n - 1] = 0;
         }
         if (at_end || (s[0] == '[' && strchr(s, ']'))) {
-            if (id >= 0) {
+            if (id >= 0 && cut) problem("text.txt", start, "too long");
+            else if (id >= 0) {
                 /* Trailing blank lines are the gap before the next one. */
                 while (k && body[k - 1] == '\n') k--;
                 body[k] = 0;
-                const size_t bl = strlen(body);
-                if (bl >= 5 && !SDL_strcasecmp(body + bl - 5, "{end}")) body[bl - 5] = 0;
-                else if (!ends_with_goto(body) && bl + 1 < sizeof(body)) { body[bl] = '\n'; body[bl + 1] = 0; }
+                as_written(body, sizeof(body));
                 text_in(s_orig, id, was, sizeof(was));
                 /* Debug: M1_MODDATA_FORCE writes every message (a test of
                  * the file's reading). */
@@ -627,14 +677,27 @@ static void apply_text(const char *dir) {
             if (id < 0) problem("text.txt", line, "no such message");
             start = line;
             k = 0;
+            cut = left_out = 0;
+            headed = 1;
             continue;
         }
-        if (id < 0 || s[0] == '#') continue;
+        if (!headed) {
+            if (s[0] != '#' && s[strspn(s, " \t")]) { problem("text.txt", line, "no [heading] above it"); headed = 1; }
+            continue;
+        }
+        if (s[0] == '#' && s[1] == '[') left_out = 1;
+        if (id < 0 || text_comment(s) || (left_out && s[0] == '#')) continue;
         const size_t n = strlen(s);
+        if (left_out == 1 && s[strspn(s, " \t")]) {
+            fprintf(stderr, "[mods] text.txt line %d: under a heading left out with #, but it has none: it goes to the message above\n", line);
+            left_out = 2; /* (said once) */
+        }
         if (k + n + 2 < sizeof(body)) {
             memcpy(body + k, s, n);
             k += n;
             body[k++] = '\n';
+        } else {
+            cut = 1;
         }
     }
     SDL_free(buf);
@@ -708,9 +771,9 @@ static void apply_map(const char *dir) {
             if (next) *next++ = 0;
             line++;
             char *s = trim(ln), *colon = strchr(s, ':');
-            if (!*s || *s == '#' || !colon) continue;
+            if (!*s || *s == '#') continue;
             const int cy = atoi(s);
-            if (cy < 32 || cy > 255 || hex_list(colon + 1, v, 256, "") != 256) { problem("map/chunks.txt", line, "expected a row (32-255): 256 chunks"); continue; }
+            if (!colon || cy < 32 || cy > 255 || hex_list(colon + 1, v, 256, "") != 256) { problem("map/chunks.txt", line, "expected a row (32-255): 256 chunks"); continue; }
             for (int cx = 0; cx < 256; cx++) {
                 if (v[cx] > 255) { problem("map/chunks.txt", line, "out of range"); break; }
                 map_bits(chunk_cell(cx, cy), v[cx], 0xff);
@@ -725,9 +788,9 @@ static void apply_map(const char *dir) {
             if (next) *next++ = 0;
             line++;
             char *s = trim(ln), *colon = strchr(s, ':');
-            if (!*s || *s == '#' || !colon) continue;
+            if (!*s || *s == '#') continue;
             const int sy = atoi(s);
-            if (sy < 0 || sy > 63 || hex_list(colon + 1, v, 256, "/") != 256) { problem("map/sectors.txt", line, "expected a row (0-63): 64 sectors"); continue; }
+            if (!colon || sy < 0 || sy > 63 || hex_list(colon + 1, v, 256, "/") != 256) { problem("map/sectors.txt", line, "expected a row (0-63): 64 sectors"); continue; }
             for (int i = 0; i < 256; i++) {
                 if (v[i] > 63) { problem("map/sectors.txt", line, "out of range (0-3F)"); break; }
                 map_bits(sector_at(i / 4, sy) + (unsigned)(i & 3), v[i], 0x3f);
@@ -798,8 +861,12 @@ static void apply_map(const char *dir) {
     }
 }
 
-void moddata_begin(const uint8_t *orig) { s_orig = orig; }
-void moddata_end(void) { s_orig = NULL; }
+void moddata_begin(const uint8_t *orig, const uint8_t *bare, const uint8_t *patched) {
+    s_orig = orig;
+    s_bare = bare;
+    s_patched = patched;
+}
+void moddata_end(void) { s_orig = s_bare = s_patched = NULL; }
 
 const char *moddata_apply(const char *dir, const uint8_t *orig) {
     if (VER_JP) return "Made for EarthBound Beginnings";
@@ -818,7 +885,7 @@ const char *moddata_apply(const char *dir, const uint8_t *orig) {
 static FILE *create(const char *dir, const char *name) {
     char path[1300];
     snprintf(path, sizeof(path), "%s/%s", dir, name);
-    return fopen(path, "w");
+    return fopen_utf8(path, "w");
 }
 
 static int export_table(const char *dir, int t) {
@@ -860,13 +927,17 @@ static int export_text(const char *dir) {
     if (!f) return 0;
     fprintf(f, "# The game's dialogue, from your ROM. Each [number NAME] heading is\n"
                "# followed by its text, line by line as the game shows it. Keep only\n"
-               "# the messages you change (the rest are left as they are).\n"
+               "# the messages you change (the rest are left as they are). A # alone,\n"
+               "# or with a space after it, starts a comment, and so does ####.\n"
                "#\n"
                "# Special characters: * starts a speaker's line, # is \"..\", > is the\n"
-               "# arrow. In braces: {pause} waits for a button, {wait} waits then\n"
-               "# clears, {br} is an extra line break, {end} at the very end leaves out\n"
-               "# the last line break, {playerName} {nintenName} {item} {price} and\n"
-               "# the like print names and numbers, {XX} is the game's character XX.\n");
+               "# arrow. In braces: {pause} waits for a button, {wait} ends a battle\n"
+               "# message (what the export has after it is the next message's: change\n"
+               "# it there), {br} is an extra line break, {end} at the very end leaves\n"
+               "# out the last line break, {XX} is the game's character XX.\n"
+               "# {playerName} {nintenName} {favFood} {currentCash} and the like print\n"
+               "# names and numbers. {item} {price} {user} {recipient} {result} and the\n"
+               "# battle's ({attacker}, ...) only work in messages that have them here.\n");
     static char t[MAX_TEXT * 4];
     for (int id = 0; id < g_msg_count; id++) {
         if (!msg_ends(g_rom.file, id)) continue;
@@ -1029,8 +1100,8 @@ static int export_music(const char *dir) {
                "#\n"
                "# Lines here (without the #) set where a song loops, in seconds, and\n"
                "# how loud this mod's songs are (1 = as they are):\n"
-               "#   Home = 12.5          (loop back to 12.5 s at the end)\n"
-               "#   Home = 12.5 80.25    (loop from 80.25 s back to 12.5 s)\n"
+               "#   Home = 12.5          # loop back to 12.5 s at the end\n"
+               "#   Home = 12.5 80.25    # loop from 80.25 s back to 12.5 s\n"
                "#   volume = 0.8\n"
                "#\n"
                "# The songs:\n");

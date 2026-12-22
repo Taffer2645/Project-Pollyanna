@@ -13,7 +13,8 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <application android:label="@string/app_name"
+    <application android:name=".GameApp"
+        android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:theme="@style/AppTheme"
@@ -21,12 +22,16 @@
         android:hardwareAccelerated="true"
         android:isGame="true">
 
+        <!-- configChanges: every one there is. Android closes and reopens the
+             screen for one that isn't listed (the display's size setting is
+             "density", another display may change "colorMode" or
+             "touchscreen"), and the game can't be carried over that. -->
         <activity android:name="org.libsdl.app.SDLActivity"
             android:label="@string/app_name"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
-            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:configChanges="mcc|mnc|layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|density|colorMode|screenLayout|screenSize|smallestScreenSize|touchscreen|keyboard|keyboardHidden|navigation"
             android:preferMinimalPostProcessing="true"
             android:exported="true">
             <intent-filter>

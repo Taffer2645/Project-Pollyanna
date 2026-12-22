@@ -15,13 +15,22 @@ A mod is a folder in `mods` (next to the program) with any of these:
   ```ini
   name = My mod
   author = Me
-  description = One line shown in Settings
+  description = What it does, in a line or two
   patch = patch.bps   ; optional
   script = main.lua   ; optional (main.lua is used when present)
   ```
 
-Turn the mod on under Settings > Mods and restart the game. Messages from
-scripts (`print`, and any errors) go to the console and the log.
+  A `;` after a space starts a comment. Settings shows the description
+  under the list when the mod is selected, on two lines of 29 characters
+  (unless it has something to say there itself: that the game needs a
+  restart, why the mod didn't load, or, when more than one is on, that
+  mods may not go together).
+  The author is only for people who open the file.
+
+Turn the mod on under Settings > Mods and restart the game. What scripts
+print, and all errors, go to the console: start the game from a terminal
+to see them. Settings > Mods also shows why a mod, or its script, didn't
+load.
 
 ## Making a mod from data files
 
@@ -44,9 +53,9 @@ The simplest way needs no patch and no ROM editor:
 2. Make a folder in `mods` (say `mods/My mod`) and copy in only the files
    you change. Within a file you can also delete everything you didn't
    change; anything left as it was in the original game is ignored.
-3. Edit them and turn the mod on under Settings > Mods. If a file has a
-   mistake, the mod isn't applied and Settings > Mods shows the file and
-   line.
+3. Edit them (save them as UTF-8 if your editor asks) and turn the mod on
+   under Settings > Mods. If a file has a mistake, the mod isn't applied
+   and Settings > Mods shows the file and line.
 
 [examples/mods/Tougher start](../examples/mods/Tougher%20start) is a
 small mod made this way.
@@ -79,8 +88,8 @@ your mod's folder. A file only needs what you change: an entry left as it
 is in the original game is ignored, so two mods can change different
 things in the same file and both apply. If any file has a mistake (an
 unknown field, a number out of range, a name that's too long), the mod is
-not applied at all and Settings > Mods shows the file and line; the
-console says what is wrong with every line.
+not applied at all, its patch and script included, and Settings > Mods
+shows the file and line; the console says what is wrong with every line.
 
 The data files are for EarthBound Beginnings (US).
 
@@ -109,7 +118,10 @@ cost = 80
   equipment item's power; `key` 1 means it can't be dropped or sold;
   `food` 1 marks food. `field_action` and `battle_action` are the
   disassembly's (`items.asm`).
-- **Names** can be as long as the original name, no longer.
+- **Names** can be as long as the original name, no longer (or as a
+  patch's, where one that is on renames it). A few entries share one name
+  in the game, such as the items called OrangeJuice: renaming one renames
+  them all.
 
 ### battles.txt, psi.txt, growth.txt and characters.txt
 
@@ -159,11 +171,21 @@ The game's dialogue, each message under a `[number NAME]` heading
   `{nintenName}` takes as many as the name has); a longer line runs over
   the box's edge.
 - `*` starts a speaker's line, `#` is the "..." character and `>` the
-  arrow.
-- `{pause}` waits for a button, `{wait}` waits and then clears the box.
+  arrow. A line that starts with `#` and a space, or is only a `#`, is a
+  comment: write `#well`, not `# well`. So is one that starts with `####`.
+  To leave a message out, put a `#` right before its heading and before
+  each of its lines.
+- `{pause}` waits for a button. `{wait}` ends a battle message: anything
+  the export shows after it belongs to the next message, so change it
+  there (each line of a level-up has its own heading, such as
+  `B_STATUP_FIGHT`). In dialogue it does nothing.
 - `{playerName}`, `{nintenName}`, `{anaName}`, `{lloydName}`,
-  `{teddyName}`, `{favFood}`, `{item}`, `{price}`, `{currentCash}` and the
-  others in the exported file print names and numbers.
+  `{teddyName}`, `{favFood}` and `{currentCash}` (the bank balance) print
+  names and numbers in any message.
+- `{item}`, `{price}`, `{user}`, `{recipient}`, `{result}` and the battle's
+  (`{attacker}`, `{beingAttacked}`, `{damageAmount}` and the like) only work
+  in messages that have them already, because the game sets them just
+  before. Anywhere else they garble the screen or freeze the game.
 - `{br}` is an extra line break, and `{end}` at the very end leaves out the
   last one (the game shows a message's lines with a break after each).
 - `{XX}` (two hex digits) is the game's character XX; `{goto XXXX}` and
@@ -172,7 +194,8 @@ The game's dialogue, each message under a `[number NAME]` heading
 
 A message may be longer than the original: changed messages are put in
 the ROM's unused space, which has room for about 45,000 characters of
-changed dialogue in all.
+changed dialogue in all. It stays clear of the space a patch that is on
+uses.
 
 ### graphics/
 
@@ -244,7 +267,8 @@ Mt_Itoi = 8 95.25      # loop from 95.25 seconds back to 8
 volume = 0.8           # all of this mod's songs (1 = as they are)
 ```
 
-With several mods on, a later mod's file for a song wins.
+Write numbers with a point (`0.8`, not `0,8`). With several mods on, a
+later mod's file for a song wins.
 
 ## Changing the game's data from a script
 
@@ -258,8 +282,8 @@ as it plays):
 | `game.set_enemy(n, t)` / `game.set_item(n, t)` | Sets the values in table `t`, for example `game.set_enemy(48, { hp = 40, name = "Megapede" })`. |
 | `game.group(n)` / `game.psi(n)` / `game.growth(n)` / `game.character(n)` | The same for battles.txt, psi.txt, growth.txt and characters.txt. |
 | `game.set_group(n, t)` / `game.set_psi(n, t)` / `game.set_growth(n, t)` / `game.set_character(n, t)` | Sets their values, for example `game.set_group(5, { enemy1 = 44 })`. |
-| `game.text(m)` / `game.set_text(m, s)` | A message (by number or name) as text.txt writes it; sets a new one. |
-| `game.tile(bank, n)` / `game.set_tile(bank, n, t)` | Tile n (0-511) of graphics bank 0-31 as 64 pixels of 0-3, row by row. |
+| `game.text(m)` / `game.set_text(m, s)` | A message (by number or name) as text.txt writes it, with `"\n"` between its lines; sets a new one. As there, the last line gets its break even if you leave it out, and `{end}` at the very end says it has none. |
+| `game.tile(bank, n)` / `game.set_tile(bank, n, t)` | Tile n (0-511) of graphics bank 0-31 as a list of 64 pixels of 0-3, row by row. |
 | `game.chunk(x, y)` / `game.set_chunk(x, y, c)` | The map's chunk at chunk column x (0-255), row y (32-255). |
 
 A bad value stops the script with an error that says why.
@@ -289,7 +313,9 @@ end)
 
 Scripts are sandboxed: they can't read or write files, run programs or use
 the network, so a downloaded mod can't harm your computer. A script stuck
-in an endless loop is stopped with an error instead of freezing the game.
+in an endless loop is stopped with an error instead of freezing the game
+(each call of a function may run 20 million of Lua's instructions,
+coroutines it resumes included).
 Each mod has its own global variables.
 
 Positions are in **pixels on the world map**. The party's position is the
@@ -300,13 +326,13 @@ point under its feet; one map cell is 16 by 16 pixels.
 | Event | Arguments | Return |
 |---|---|---|
 | `frame` | | Called 60 times a second while the party can walk freely (not in menus, text, battles or scenes). |
-| `step` | | Called every step (about 4 times a second), even while standing still. |
-| `area` | area number | A new area was entered (a door, stairs or teleport). |
-| `encounter` | enemy group | The game rolled a random battle. Return `false` to cancel it, or another group number to fight that instead. |
+| `step` | | Called every step, even while standing still: about 4 times a second, 8 while the run button is held. To time something, count `frame`s. |
+| `area` | area number | The party arrived in an area: through a door or stairs, by teleport, or back at the save point after losing a battle. `game.area()` and `game.party()` are already the new area's. Not when it walks from one area straight into the next: compare `game.area()` in `step` for that. |
+| `encounter` | enemy group | The game rolled a random battle. Return `false` to cancel it, or another group number (1-164) to fight that instead. |
 | `battle_start` | enemy group | A battle is starting. |
 | `battle_end` | enemy group, `"won"` or `"lost"` | A battle ended. (Running away counts as `"won"`.) |
-| `enemy_defeated` | enemy id, exp, money | An enemy was defeated. Return new exp and money values to change them, or nothing to keep them. |
-| `touch` | actor | The party touched one of the mod's actors (checked every step). |
+| `enemy_defeated` | enemy (its number in enemies.txt), exp, money | An enemy was defeated. Return new exp and money values to change them (fractions are rounded down), or nothing to keep them. |
+| `touch` | actor | The party touched one of this mod's own actors (checked every step). |
 | `reset` | | The game went back to the title screen. Actors are already gone. |
 
 ## Functions
@@ -323,8 +349,8 @@ point under its feet; one map cell is 16 by 16 pixels.
 
 | Function | Does |
 |---|---|
-| `game.battle(group)` | Starts a battle with that enemy group (1-255) at the next step the party walks freely. |
-| `game.message(text)` | Shows a dialogue box with the text at the next free step; the player closes it as usual. Lines wrap by themselves; `"\n"` starts a new one. English letters, digits and common punctuation. |
+| `game.battle(group)` | Starts a battle with that enemy group (1-164, as in battles.txt) at the next step the party walks freely. |
+| `game.message(text)` | Shows a dialogue box with the text at the next free step; the player closes it as usual. Lines wrap by themselves; `"\n"` starts a new one, and `"\n*"` another speaker's. Up to 1000 characters, and up to 16 messages can wait. English letters, digits and common punctuation. |
 | `game.flag(n)` / `game.set_flag(n, on)` | Reads or sets one of the game's 256 event flags. |
 | `game.money()` / `game.set_money(n)` | The cash on hand (0-65535). |
 | `game.read(address)` / `game.write(address, value)` | One byte of the game's memory: RAM `$0000`-`$07FF` or the cartridge RAM `$6000`-`$7FFF` (the save data, objects and flags). For what the API doesn't cover; addresses are in the [disassembly](https://github.com/Nathan-R-Og/mother). |
@@ -339,7 +365,7 @@ characters.
 |---|---|
 | `game.sprite(file, frame_w, frame_h)` | Loads a PNG from the mod's folder as a sheet of frames (left to right, top to bottom). Returns a sprite (with `width`, `height` and `frames`). |
 | `game.enemy_sprite(group, scale)` | The first enemy of a battle group as the game draws it in battle (from the player's own ROM), at full size or `0.5`. `nil` if the group shows no enemy. |
-| `game.spawn{ x=, y=, sprite=, ... }` | Puts an actor on the map in the current area and returns it. |
+| `game.spawn{ x=, y=, sprite=, ... }` | Puts an actor on the map in the current area and returns it. It is your mod's: `touch` is called for it in no other. An actor taken off with `remove` can be put back with `game.spawn(actor)`; it keeps its fields, `area` too. |
 | `game.actors()` | A list of every mod's actors. |
 
 An actor is a Lua table. Change its fields at any time:
@@ -355,7 +381,7 @@ An actor is a Lua table. Change its fields at any time:
 | `actor:remove()` | Takes it off the map. |
 
 Add your own fields as you like (the example keeps an enemy's battle in
-`actor.group`).
+`actor.group`); `remove` and `removed` are the game's.
 
 ## Tips
 

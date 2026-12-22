@@ -13,6 +13,15 @@ InputState g_input;
 
 #define MAX_PADS 4
 static SDL_Gamepad *s_pads[MAX_PADS];
+/* Controllers map_unknown gave a layout: their "stick" is a guess, and may
+ * be a pedal or a lever that rests at one end (the party walked by itself).
+ * It counts once it has been at the centre for SETTLE game frames in all:
+ * s_settle, how many are left. */
+#define SETTLE 30
+#define STICK_DEAD 9000.0  /* of 32767: about 27% */
+static SDL_GUID s_guessed[16];
+static int s_guessed_n;
+static int s_settle[MAX_PADS];
 
 /* What each rebindable action sets (config.h BindAction order). */
 static const struct { uint8_t pad; uint32_t action; } k_bind_out[BIND_COUNT] = {
@@ -25,6 +34,7 @@ static const struct { uint8_t pad; uint32_t action; } k_bind_out[BIND_COUNT] = {
 static int s_capture, s_capture_done, s_capture_code;
 #define CAPTURE_TIMEOUT_MS 5000
 static int s_hold_off; /* after a capture: ignore input until all is released */
+static int s_back;     /* Android's Back since the last input_update */
 /* Button names: the gamepad used last, and whether the keyboard was used
  * since then. */
 static SDL_JoystickID s_last_pad;
@@ -44,28 +54,38 @@ static void open_pad(SDL_JoystickID id) {
     for (int i = 0; i < MAX_PADS; i++)
         if (!s_pads[i]) {
             s_pads[i] = SDL_OpenGamepad(id);
+            s_settle[i] = 0;
+            const SDL_GUID g = SDL_GetJoystickGUIDForID(id);
+            for (int k = 0; k < s_guessed_n; k++)
+                if (!memcmp(&g, &s_guessed[k], sizeof(g))) s_settle[i] = SETTLE;
             return;
         }
 }
 
 /* A controller SDL sees but has no layout for: give it the usual one
  * (buttons 0-3 the face buttons, 4-5 the shoulders, 6-7 Back and Start,
- * the first stick and hat), so it works rather than being ignored. */
+ * the first stick and hat), so it works rather than being ignored. Not
+ * what isn't one: a throttle (its switches stay on), or something with
+ * nothing to press (pedals, a motion sensor). */
 static void map_unknown(SDL_JoystickID id) {
     if (SDL_IsGamepad(id)) return;
     SDL_Joystick *j = SDL_OpenJoystick(id);
     if (!j) return;
     const int nb = SDL_GetNumJoystickButtons(j), na = SDL_GetNumJoystickAxes(j), nh = SDL_GetNumJoystickHats(j);
+    const SDL_JoystickType type = SDL_GetJoystickType(j);
+    const int stick = na >= 2 && type != SDL_JOYSTICK_TYPE_WHEEL && type != SDL_JOYSTICK_TYPE_GUITAR && type != SDL_JOYSTICK_TYPE_DRUM_KIT;
+    const SDL_GUID id_guid = SDL_GetJoystickGUID(j);
     char guid[64], map[512];
-    SDL_GUIDToString(SDL_GetJoystickGUID(j), guid, sizeof(guid));
+    SDL_GUIDToString(id_guid, guid, sizeof(guid));
     int n = snprintf(map, sizeof(map), "%s,%s", guid, SDL_GetJoystickName(j) ? SDL_GetJoystickName(j) : "Controller");
     static const char *const k_btn[] = { "a", "b", "x", "y", "leftshoulder", "rightshoulder", "back", "start" };
     for (int b = 0; b < nb && b < 8 && n < (int)sizeof(map); b++) n += snprintf(map + n, sizeof(map) - (size_t)n, ",%s:b%d", k_btn[b], b);
-    if (na >= 2 && n < (int)sizeof(map)) n += snprintf(map + n, sizeof(map) - (size_t)n, ",leftx:a0,lefty:a1");
+    if (stick && n < (int)sizeof(map)) n += snprintf(map + n, sizeof(map) - (size_t)n, ",leftx:a0,lefty:a1");
     if (nh >= 1 && n < (int)sizeof(map)) snprintf(map + n, sizeof(map) - (size_t)n, ",dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8");
     SDL_CloseJoystick(j);
-    if (nb == 0 && na < 2 && nh == 0) return;
+    if ((nb == 0 && nh == 0) || type == SDL_JOYSTICK_TYPE_THROTTLE) return;
     if (SDL_AddGamepadMapping(map) < 0) return;
+    if (s_guessed_n < (int)SDL_arraysize(s_guessed)) s_guessed[s_guessed_n++] = id_guid;
     if (SDL_IsGamepad(id)) open_pad(id);
 }
 
@@ -130,7 +150,27 @@ static void capture(int code) {
     s_capture_code = code;
 }
 
+/* 1 when the pad's stick has settled: it is one, and it may walk. */
+static int stick_settled(int i) {
+    if (!s_settle[i]) return 1;
+    SDL_Joystick *j = SDL_GetGamepadJoystick(s_pads[i]);
+    const double x = SDL_GetGamepadAxis(s_pads[i], SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(s_pads[i], SDL_GAMEPAD_AXIS_LEFTY);
+    /* (An axis reads 0 until the controller first reports it.) */
+    const int centred = SDL_GetJoystickAxisInitialState(j, 0, NULL) && SDL_GetJoystickAxisInitialState(j, 1, NULL) &&
+                        x * x + y * y < STICK_DEAD * STICK_DEAD;
+    if (centred) s_settle[i]--;
+    return 0;
+}
+
+static int from_unsettled_stick(const SDL_Event *e) {
+    if (e->type != SDL_EVENT_GAMEPAD_AXIS_MOTION || (e->gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e->gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY)) return 0;
+    for (int i = 0; i < MAX_PADS; i++)
+        if (s_pads[i] && s_settle[i] && SDL_GetGamepadID(s_pads[i]) == e->gaxis.which) return 1;
+    return 0;
+}
+
 void input_handle_event(const SDL_Event *e) {
+    if (from_unsettled_stick(e)) return;
     touch_handle_event(e);
     if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode != SDL_SCANCODE_AC_BACK) s_keyboard_last = 1;
     if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
@@ -150,10 +190,15 @@ void input_handle_event(const SDL_Event *e) {
                 s_pads[i] = NULL;
             }
     }
+    /* Back counts by its event, one press for each: a swipe goes down and
+     * up at once, between two frames, so the keyboard's state may miss it.
+     * (Not by both: on Android the state changes a frame before the event
+     * is polled, and one swipe opened Settings and closed it again.) */
+    if (!s_capture && e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.scancode == SDL_SCANCODE_AC_BACK) s_back = 1;
     if (!s_capture) return;
     if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat) {
-        /* Esc cancels; it stays the options key. */
-        if (e->key.scancode == SDL_SCANCODE_ESCAPE) capture(-1);
+        /* Esc (Android's Back) cancels; it stays the options key. */
+        if (e->key.scancode == SDL_SCANCODE_ESCAPE || e->key.scancode == SDL_SCANCODE_AC_BACK) capture(-1);
         else if (s_capture == 1) capture((int)e->key.scancode);
     } else if (s_capture == 2 && e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         capture((int)e->gbutton.button);
@@ -170,7 +215,6 @@ void input_handle_event(const SDL_Event *e) {
  * when it is nearer the diagonal, not only past both axes' thresholds),
  * past a round dead zone. Near a slice's edge the last direction is kept
  * (hysteresis), so a stick held still does not flicker between two. */
-#define STICK_DEAD 9000.0  /* of 32767: about 27% */
 #define STICK_KEEP 8.0     /* degrees past the edge the last direction holds */
 static uint8_t stick_dirs(int pad_i, Sint16 x, Sint16 y) {
     static int s_last[MAX_PADS] = { -1, -1, -1, -1 };
@@ -310,7 +354,8 @@ void input_update(uint8_t script_pad) {
             if (sc > 0 && sc < SDL_SCANCODE_COUNT && ks[sc]) { pad |= k_bind_out[b].pad; act |= k_bind_out[b].action; }
         }
     /* Esc, and Android's Back button, open Settings. */
-    if (ks[SDL_SCANCODE_ESCAPE] || ks[SDL_SCANCODE_AC_BACK]) act |= ACT_OPTIONS;
+    if (ks[SDL_SCANCODE_ESCAPE] || s_back) act |= ACT_OPTIONS;
+    s_back = 0;
     {
         uint8_t tp;
         uint32_t ta;
@@ -325,7 +370,7 @@ void input_update(uint8_t script_pad) {
         for (int b = 0; b < BIND_COUNT; b++)
             if (pad_held(g, input_bound_pad(b))) { pad |= k_bind_out[b].pad; act |= k_bind_out[b].action; }
         /* The left stick always moves. */
-        pad |= stick_dirs(i, SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX), SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY));
+        if (stick_settled(i)) pad |= stick_dirs(i, SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX), SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY));
     }
     /* Opposite directions cancel, as on a real pad. */
     /* Tap to walk: its buttons, until a real one is pressed. */

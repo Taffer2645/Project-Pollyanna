@@ -2,6 +2,7 @@
  * stb_vorbis, resampled to the output rate and looped. */
 #include "audio/music_files.h"
 #include "mods/moddata.h"
+#include "platform/files.h"
 #include <SDL3/SDL.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -87,13 +88,29 @@ static SDL_EnumerationResult SDLCALL scan_file(void *ud, const char *dir, const 
     return SDL_ENUM_CONTINUE;
 }
 
+/* The numbers on a music.txt line, up to a comment (# or ;, or in
+ * brackets, as the list the port writes had them). Returns how many (at
+ * most max), or -1 when there is anything else (a comma, a word). */
+static int numbers(const char *s, double *v, int max) {
+    int n = 0;
+    for (;;) {
+        while (*s == ' ' || *s == '\t' || *s == '\r') s++;
+        if (!*s || strchr("#;(", *s)) return n;
+        char *end;
+        const double d = strtod(s, &end);
+        if (end == s || n >= max || (*end && !strchr(" \t\r#;(", *end)) || !(d > -1e6 && d < 1e6)) return -1; /* (nor inf, nan) */
+        v[n++] = d;
+        s = end;
+    }
+}
+
 /* music.txt: "song = loop start [loop end]" in seconds, and
  * "volume = n" for all of the mod's songs. */
 static void read_loops(const char *dir, Song *found) {
     for (int n = 0; n < SONGS; n++) found[n].volume = 1.0f;
     char path[1200];
     snprintf(path, sizeof(path), "%s/music.txt", dir);
-    char *buf = SDL_LoadFile(path, NULL);
+    char *buf = load_text_file(path);
     if (!buf) return;
     int line = 0;
     for (char *ln = buf, *next; ln && *ln; ln = next) {
@@ -107,20 +124,20 @@ static void read_loops(const char *dir, Song *found) {
         while (*k == ' ' || *k == '\t') k++;
         while (e > k && (e[-1] == ' ' || e[-1] == '\t')) *--e = 0;
         if (!SDL_strcasecmp(k, "volume")) {
-            const float v = (float)atof(eq + 1);
-            if (v < 0 || v > 4) fprintf(stderr, "[mods] music/music.txt line %d: volume is 0-4\n", line);
-            else for (int m = 0; m < SONGS; m++) found[m].volume = v;
+            double v = 0;
+            if (numbers(eq + 1, &v, 1) != 1 || !(v >= 0 && v <= 4)) fprintf(stderr, "[mods] music/music.txt line %d: volume is a number, 0-4 (such as 0.8)\n", line);
+            else for (int m = 0; m < SONGS; m++) found[m].volume = (float)v;
             continue;
         }
         const int n = song_of(k);
-        double a = 0, b = 0;
-        const int got = sscanf(eq + 1, "%lf %lf", &a, &b);
-        if (n < 0 || got < 1 || a < 0 || (got == 2 && b <= a)) {
-            fprintf(stderr, "[mods] music/music.txt line %d: expected song = loop start [loop end] (seconds)\n", line);
+        double at[2] = { 0, 0 };
+        const int got = numbers(eq + 1, at, 2);
+        if (n < 0 || got < 1 || !(at[0] >= 0) || (got == 2 && !(at[1] > at[0]))) {
+            fprintf(stderr, "[mods] music/music.txt line %d: expected song = loop start [loop end] (seconds, such as 12.5)\n", line);
             continue;
         }
-        found[n].loop_start = a;
-        found[n].loop_end = got == 2 ? b : 0;
+        found[n].loop_start = at[0];
+        found[n].loop_end = got == 2 ? at[1] : 0;
     }
     SDL_free(buf);
 }
@@ -149,23 +166,47 @@ static void close_file(void) {
     P.song = 0;
 }
 
+/* The decoders' own fopen reads a path in the PC's code page on Windows:
+ * their wide versions there (platform/files.h). */
+static int open_wav(const char *path) {
+#ifdef _WIN32
+    wchar_t *w = path_wide(path);
+    const int ok = w && drwav_init_file_w(&P.wav, w, NULL);
+    SDL_free(w);
+    return ok;
+#else
+    return drwav_init_file(&P.wav, path, NULL);
+#endif
+}
+static int open_mp3(const char *path) {
+#ifdef _WIN32
+    wchar_t *w = path_wide(path);
+    const int ok = w && drmp3_init_file_w(&P.mp3, w, NULL);
+    SDL_free(w);
+    return ok;
+#else
+    return drmp3_init_file(&P.mp3, path, NULL);
+#endif
+}
+
 static int open_file(int song) {
     const Song *s = &s_song[song];
     const char *dot = strrchr(s->path, '.');
     unsigned long long total = 0;
-    if (!SDL_strcasecmp(dot, ".wav") && drwav_init_file(&P.wav, s->path, NULL)) {
+    if (!SDL_strcasecmp(dot, ".wav") && open_wav(s->path)) {
         P.kind = WAV;
         P.ch = P.wav.channels;
         P.rate = P.wav.sampleRate;
         total = P.wav.totalPCMFrameCount;
-    } else if (!SDL_strcasecmp(dot, ".mp3") && drmp3_init_file(&P.mp3, s->path, NULL)) {
+    } else if (!SDL_strcasecmp(dot, ".mp3") && open_mp3(s->path)) {
         P.kind = MP3;
         P.ch = P.mp3.channels;
         P.rate = P.mp3.sampleRate;
         total = drmp3_get_pcm_frame_count(&P.mp3);
     } else if (!SDL_strcasecmp(dot, ".ogg")) {
         int err = 0;
-        P.ogg = stb_vorbis_open_filename(s->path, &err, NULL);
+        FILE *f = fopen_utf8(s->path, "rb");
+        P.ogg = f ? stb_vorbis_open_file(f, 1, &err, NULL) : NULL;
         if (P.ogg) {
             const stb_vorbis_info vi = stb_vorbis_get_info(P.ogg);
             P.kind = OGG;

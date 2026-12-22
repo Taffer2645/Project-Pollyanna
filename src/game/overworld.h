@@ -58,6 +58,12 @@ void TalkButton(void);
 enum { TB_CASH = 2, TB_PARTY = 4 };
 int TalkButtonNeeds(int what);
 void TalkButtonDebug(int on);
+/* game_reset: a talk, a shop's list, port text left half-way. */
+void commands_reset(void);
+void port_text_reset(void);
+/* The Repel Ring sends this enemy group away, for one of its charges
+ * (field_loop.c RepelRing_Effect). */
+int repel_ring_spend(uint8_t group);
 void OM_OPEN_FULLSTATS(void);
 void OpenMapWithButton(void);
 void Idle_DadPhonecall(void);

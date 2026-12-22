@@ -201,6 +201,7 @@ static void PrintPortText(const char *s, uint8_t ps) {
     else O_TextInterpretString(ps);
     s_port_text = NULL;
 }
+void port_text_reset(void) { s_port_text = NULL; }
 enum { AT_CURRENT, AT_LINE, AT_BREAK8, AT_BREAK };
 
 void O_TextInterpretString(uint8_t a) {
@@ -370,17 +371,21 @@ static void PhoneCallMinnie(void) {
 /* One paragraph (up to a '\n' followed by '*', or the end), word-wrapped
  * to the window's 21 letters, printed as a dialogue message of its own:
  * the text engine reads port text 63 letters at a time, so paragraphs go
- * one by one into the same box, as a script's dialogues do. Returns the
- * rest of the text. */
-static const char *script_paragraph(const char *p) {
+ * one by one into the same box, as a script's dialogues do. A long one
+ * goes in parts, ended where a line does: *part is set when what is left
+ * goes on with this one. Returns the rest of the text. */
+static const char *script_paragraph(const char *p, int *part) {
     char out[256];
     size_t o = 0;
     int col = 1;
-    out[o++] = '*';
-    if (*p == '*') p++;
+    out[o++] = *part ? ' ' : '*';
+    if (!*part && *p == '*') p++;
+    *part = 1;
     while (*p && o < sizeof(out) - 4) {
+        const int full = o > sizeof(out) - 40; /* no room for another line */
         if (*p == '\n') {
-            if (p[1] == '*') { p++; break; } /* the next paragraph */
+            if (p[1] == '*') { p++; *part = 0; break; } /* the next paragraph */
+            if (full) { p++; break; }
             out[o++] = '\n';
             out[o++] = ' ';
             col = 1;
@@ -391,6 +396,7 @@ static const char *script_paragraph(const char *p) {
         size_t w = strcspn(p, " \n");
         if (col + (int)w > 21 && col > 1) {
             if (o && out[o - 1] == ' ') o--;
+            if (full) break;
             out[o++] = '\n';
             out[o++] = ' ';
             col = 1;
@@ -413,7 +419,8 @@ void ScriptMessage(const char *text) {
     BANK_SWAP(0x13, BANK_PRGA000);
     PS = 0;
     const char *p = text;
-    do p = script_paragraph(p); while (*p);
+    int part = 0;
+    do p = script_paragraph(p, &part); while (*p);
     OINST_END();
     CLEAR_TEXTBOXES_ROUTINE();
     BANK_SWAP(keep, BANK_PRGA000);

@@ -108,6 +108,11 @@ int ENTERBATTLE(void);
  * on the field once it is back (battle_fixed.c). */
 int battle_instant_field(void);
 void battle_instant_show(void);
+/* Won, its rewards not given yet (battle_instant_show does). */
+int battle_instant_pending(void);
+/* game_reset: the port's own state of a battle left half-way. */
+void battle_reset(void);
+void battle_fixed_reset(void);
 /* DisplayText_battle into the map's dialogue box (1) or the battle log. */
 void battle_field_text(int on);
 /* The battle about to start is a random encounter (for instant win). */

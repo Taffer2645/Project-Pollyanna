@@ -123,7 +123,7 @@ static void size4(float v[4], int w, int h) {
 int lola_prepare(SDL_Renderer *r) {
     SDL_GPUDevice *dev = SDL_GetPointerProperty(SDL_GetRendererProperties(r), SDL_PROP_RENDERER_GPU_DEVICE_POINTER, NULL);
     if (!dev) lola_set_why("no GPU device");
-    if (dev && init(dev, SDL_GetGPUTextureFormatFromPixelFormat(SDL_PIXELFORMAT_ARGB8888))) return 1;
+    if (dev && init(dev, SDL_GetGPUTextureFormatFromPixelFormat(SDL_PIXELFORMAT_ARGB8888))) { s_failed = 0; return 1; }
     lola_shutdown();
     s_failed = 1;
     return 0;

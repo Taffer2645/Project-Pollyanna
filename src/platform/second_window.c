@@ -17,6 +17,10 @@ static int s_tex_w, s_tex_h;
 /* The picture at a whole multiple, for the smoothing's last step. */
 static SDL_Texture *s_pre;
 static int s_pre_w, s_pre_h;
+/* The finger being followed: the first one down; others are ignored
+ * until it lifts. */
+static SDL_FingerID s_finger;
+static int s_finger_on;
 #endif
 static uint32_t *s_px;
 /* Its picture's size and the whole-number scale it is shown at, and
@@ -67,15 +71,32 @@ static int prescale(int kx, int ky) {
     return s_pre != NULL;
 }
 
-static void close_window(void) {
+static void drop_textures(void) {
     if (s_pre) SDL_DestroyTexture(s_pre);
-    s_pre = NULL;
     if (s_tex) SDL_DestroyTexture(s_tex);
+    s_pre = s_tex = NULL;
+}
+
+static void close_window(void) {
+    drop_textures();
     if (s_ren) SDL_DestroyRenderer(s_ren);
     if (s_win) SDL_DestroyWindow(s_win);
-    s_tex = NULL;
     s_ren = NULL;
     s_win = NULL;
+    s_finger_on = 0;
+}
+
+static int make_renderer(void) {
+    s_ren = SDL_CreateRenderer(s_win, NULL);
+    if (!s_ren) {
+        fprintf(stderr, "Second screen: no renderer (%s)\n", SDL_GetError());
+        close_window();
+        g_config.second_screen = 0;
+        return 0;
+    }
+    /* The game's window keeps VSync; this one must not wait for it too. */
+    SDL_SetRenderVSync(s_ren, 0);
+    return 1;
 }
 
 static void open_window(void) {
@@ -109,15 +130,7 @@ static void open_window(void) {
         return;
     }
     SDL_SetWindowMinimumSize(s_win, 160, 160);
-    s_ren = SDL_CreateRenderer(s_win, NULL);
-    if (!s_ren) {
-        fprintf(stderr, "Second screen: no renderer (%s)\n", SDL_GetError());
-        close_window();
-        g_config.second_screen = 0;
-        return;
-    }
-    /* The game's window keeps VSync; this one must not wait for it too. */
-    SDL_SetRenderVSync(s_ren, 0);
+    if (!make_renderer()) return;
     if (g_config.second_fullscreen) SDL_SetWindowFullscreen(s_win, true);
     if (getenv("M1_DEBUG")) {
         int wx, wy, ww, wh;
@@ -276,6 +289,8 @@ int second_window_event(const SDL_Event *e) {
     return 0;
 }
 
+int second_window_toggle_fullscreen(void) { return 0; } /* (always the whole display) */
+
 void second_window_shutdown(void) {
     world_map_track_stop();
     JNIEnv *env = java();
@@ -373,10 +388,16 @@ int second_window_event(const SDL_Event *e) {
     case SDL_EVENT_WINDOW_MOUSE_LEAVE:
         if (e->window.windowID == id) SDL_HideCursor();
         return e->window.windowID == id;
-    case SDL_EVENT_KEY_DOWN:
-        if (e->key.windowID != id || e->key.scancode != SDL_SCANCODE_F11) return 0;
-        g_config.second_fullscreen = !g_config.second_fullscreen;
-        SDL_SetWindowFullscreen(s_win, g_config.second_fullscreen);
+    case SDL_EVENT_RENDER_TARGETS_RESET:
+    case SDL_EVENT_RENDER_DEVICE_RESET:
+    case SDL_EVENT_RENDER_DEVICE_LOST:
+        /* The graphics driver restarted (video.c's renew_renderer). */
+        if (e->render.windowID != id) return 0;
+        drop_textures();
+        if (e->type != SDL_EVENT_RENDER_TARGETS_RESET) {
+            SDL_DestroyRenderer(s_ren);
+            make_renderer();
+        }
         return 1;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -388,6 +409,7 @@ int second_window_event(const SDL_Event *e) {
     case SDL_EVENT_MOUSE_MOTION:
         if (e->motion.windowID != id) return 0;
         if (e->motion.which == SDL_TOUCH_MOUSEID) return 1;
+        SDL_ShowCursor(); /* (a key hides it) */
         to_picture(e->motion.x, e->motion.y, &x, &y);
         companion_pointer(COMPANION_MOVE, x, y);
         return 1;
@@ -401,17 +423,27 @@ int second_window_event(const SDL_Event *e) {
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED: {
         if (e->tfinger.windowID != id) return 0;
+        const int down = e->type == SDL_EVENT_FINGER_DOWN;
+        if (down ? s_finger_on : !s_finger_on || e->tfinger.fingerID != s_finger) return 1;
+        s_finger = e->tfinger.fingerID;
+        s_finger_on = down || e->type == SDL_EVENT_FINGER_MOTION;
         int pw, ph;
         SDL_GetWindowSizeInPixels(s_win, &pw, &ph);
         x = (e->tfinger.x * pw - s_ox) / s_k;
         y = (e->tfinger.y * ph - s_oy) / s_k;
-        const int what = e->type == SDL_EVENT_FINGER_DOWN ? COMPANION_DOWN : e->type == SDL_EVENT_FINGER_MOTION ? COMPANION_MOVE : COMPANION_UP;
-        companion_pointer(what, x, y);
+        companion_pointer(down ? COMPANION_DOWN : s_finger_on ? COMPANION_MOVE : COMPANION_UP, x, y);
         return 1;
     }
     default:
         return 0;
     }
+}
+
+int second_window_toggle_fullscreen(void) {
+    if (!s_win || SDL_GetKeyboardFocus() != s_win) return 0;
+    g_config.second_fullscreen = !g_config.second_fullscreen;
+    SDL_SetWindowFullscreen(s_win, g_config.second_fullscreen);
+    return 1;
 }
 
 void second_window_shutdown(void) {

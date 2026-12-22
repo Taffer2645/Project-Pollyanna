@@ -1,5 +1,6 @@
 ﻿#include "platform/script.h"
 #include "platform/input.h"
+#include "platform/files.h"
 #include "platform/video.h"
 #include "platform/second_window.h"
 #include "game/tap_walk.h"
@@ -16,7 +17,7 @@ static uint8_t s_pad;
 static uint32_t s_act; /* RUN / TALK (input actions) */
 
 int script_load(const char *path) {
-    FILE *f = fopen(path, "r");
+    FILE *f = fopen_utf8(path, "r");
     if (!f) return 0;
     char buf[600];
     while (fgets(buf, sizeof(buf), f)) {

@@ -35,17 +35,17 @@ static void BANKSET_H14(void) { BANK_SWAP(0x14, BANK_PRG8000); }
 
 /* RepelRing_Effect (US, bank $19): while the Repel Ring has charges, a
  * battle weaker than Ninten's level is cancelled and uses one up. */
-static void RepelRing_Effect(void) {
-    if (!W(repel_counter)) return;
-    const uint8_t d = prg8(BANK_Repel_BattleDifficultyTable,
-                           (unsigned)(CPU_Repel_BattleDifficultyTable + Z(enemy_group)));
+int repel_ring_spend(uint8_t group) {
+    if (!W(repel_counter)) return 0;
+    const uint8_t d = prg8(BANK_Repel_BattleDifficultyTable, (unsigned)(CPU_Repel_BattleDifficultyTable + group));
     const uint8_t lvl = prg8(BANK_Repel_LevelTable, (unsigned)(CPU_Repel_LevelTable + d));
-    if (lvl >= W(Ninten_Data + 0x10)) return; /* party_info::level */
+    if (lvl >= W(Ninten_Data + 0x10)) return 0; /* party_info::level */
     W(repel_counter)--;
     if (getenv("M1_DEBUG"))
-        fprintf(stderr, "[repel] group %02X repelled, %d left\n", Z(enemy_group), W(repel_counter));
-    Z(enemy_group) = 0;
-    if (W(repel_counter)) return;
+        fprintf(stderr, "[repel] group %02X repelled, %d left\n", group, W(repel_counter));
+    return 1;
+}
+static void repel_ring_breaks(void) {
     /* UNK_73 = UMSG::REPEL_RING_BREAK (big endian) */
     Z(text_id) = (uint8_t)(1745 >> 8);
     Z(tilepack_ptr) = (uint8_t)1745;
@@ -54,7 +54,11 @@ static void RepelRing_Effect(void) {
     CLEAR_TEXTBOXES_ROUTINE();
     BANKSET_H14();
 }
-
+static void RepelRing_Effect(void) {
+    if (!repel_ring_spend(Z(enemy_group))) return;
+    Z(enemy_group) = 0;
+    if (!W(repel_counter)) repel_ring_breaks();
+}
 
 /* OnStepEffect: cold/poison damage per step. */
 static void OnStepEffect(void) {
@@ -171,15 +175,14 @@ void DoWalkingStep(void) {
     do { battle = cpu_read((uint16_t)(set + (RNG_BYTE() >> 4))); } while (!battle);
     Z(enemy_group) = battle;
     g_battle_random = 1;
-    RepelRing_Effect();
-    /* Visible enemies (port option): the battles are on the map instead. */
-    if (visible_enemies_on()) { Z(enemy_group) = 0; g_battle_random = 0; }
+    /* Visible enemies (port option): the battles are on the map instead,
+     * and the Repel Ring works on the enemies there. */
+    if (visible_enemies_on()) Z(enemy_group) = 0;
+    else RepelRing_Effect();
     /* Mod scripts may cancel or change the battle (scripting.h). */
-    if (Z(enemy_group)) {
-        Z(enemy_group) = scripting_encounter(Z(enemy_group));
-        if (!Z(enemy_group)) g_battle_random = 0;
-    }
-    if (Z(enemy_group)) s_grace = (uint8_t)restored_easyring_safe_steps();
+    if (Z(enemy_group)) Z(enemy_group) = scripting_encounter(Z(enemy_group));
+    if (!Z(enemy_group)) g_battle_random = 0;
+    else s_grace = (uint8_t)restored_easyring_safe_steps();
 }
 
 /* B30_0c2b: run the step animation, streaming the map ring. */
@@ -224,11 +227,16 @@ static void B30_0c2b(void) {
  * (pla x4) and ends with jmp B30_0b76. */
 static jmp_buf s_b0b76;
 
+/* Mods' "area" event after a lost battle: GAME_OVER's doors (B30_196b)
+ * lead to the "Continue?" scene, whose own door to the save point has the
+ * event as any door does; but for the Blue Robo's, right to an area. */
+static int lost_to_area(void) { return g_ram[BZ_ENDTYPE] == ENDTYPE_BLUEROBO_SLIP; }
+
 /* The field loop from B30_0b57. Never returns. */
 void field_loop(void) {
     enum { T_B0B57, T_B0B5D, T_B0B70, T_B0B76 };
     volatile int at = T_B0B57;
-    volatile int entered = 0;
+    volatile int entered = 0, new_area = 0; /* new_area: tell the mods once it's loaded */
     if (setjmp(s_b0b76)) at = T_B0B76;
     for (;;) {
         switch (at) {
@@ -236,13 +244,16 @@ void field_loop(void) {
             BANKSET_H13();
             OverworldTransitionIntepreter();
             if (entered) autosave_note_event(); /* a new area (not the boot) */
-            entered = 1;
-            scripting_area();
+            entered = new_area = 1;
+            scripting_leave_area();
             visible_enemies_area();
             /* fallthrough */
         case T_B0B5D:
             SetupPartyUi();
             GetScreenMapData();
+            /* Mods hear of it here: this is what sets map_area. */
+            if (new_area) scripting_area();
+            new_area = 0;
             Z(UNK_24) = 0;
             Z(UNK_d) = (uint8_t)((W(ypos_direction) & 0x0f) ^ 0x84);
             /* fallthrough */
@@ -293,6 +304,13 @@ void field_loop(void) {
             BANKSET_H13();
             if (!B19_01c6()) normal = 0;
         }
+        /* Visible enemies: the Repel Ring sent some away and broke. */
+        if (normal && !(Z(autowalk_direction) | Z(is_tank) | Z(is_scripted) | Z(fade_flag)) &&
+            visible_enemies_take_repel_break()) {
+            BANKSET_H14();
+            repel_ring_breaks();
+            Z(pad1_forced) = 0;
+        }
         /* Visible enemies: a touch starts its battle this step, before any
          * button (a menu opened now would put it off). */
         if (normal && !(Z(autowalk_direction) | Z(is_tank) | Z(is_scripted) | Z(fade_flag)) &&
@@ -342,24 +360,25 @@ void field_loop(void) {
                 void GiegueIntro(void);
                 void GiegueOutro(void);
                 GiegueIntro();
-                if (ENTERBATTLE()) { scripting_battle_end(group, 1); visible_enemies_battle_end(1); at = T_B0B5D; continue; }
+                if (ENTERBATTLE()) { scripting_battle_end(group, 1); visible_enemies_battle_end(1); new_area = lost_to_area(); at = T_B0B5D; continue; }
                 scripting_battle_end(group, 0); visible_enemies_battle_end(0);
                 GiegueOutro();
             }
             PpuSync();
             const uint8_t music = g_ram[RAM_current_music];
-            if (ENTERBATTLE()) { scripting_battle_end(group, 1); visible_enemies_battle_end(1); at = T_B0B5D; continue; }
+            if (ENTERBATTLE()) { scripting_battle_end(group, 1); visible_enemies_battle_end(1); new_area = lost_to_area(); at = T_B0B5D; continue; }
             scripting_battle_end(group, 0); visible_enemies_battle_end(0);
             PlayMusic(music);
             autosave_note_event();
             if (Z(is_scripted)) {
                 BANKSET_H13();
                 B19_0b53();
-                if (Z(fade_flag)) { at = T_B0B5D; continue; }
+                if (Z(fade_flag)) { new_area = 1; at = T_B0B5D; continue; }
             }
             at = T_B0B70;
         }
-        autosave_field_tick(free_walk && !Z(enemy_group) &&
+        /* (An instant win's rewards come on the next pass: saved after.) */
+        autosave_field_tick(free_walk && !Z(enemy_group) && !battle_instant_pending() &&
                             !(Z(autowalk_direction) | Z(is_tank) | Z(is_scripted) | Z(fade_flag)));
     }
 }
@@ -545,8 +564,10 @@ void PSITELEPORT_START(void) {
     REMOVE_PARTY_MEMBER(7, 0); /* REMOVE_NPCS_FROM_PARTY: Flying Man, EVE */
     REMOVE_PARTY_MEMBER(6, 0);
     WaitXFrames_Min1(20);
+    scripting_leave_area();
     SetupPartyUi();
     GetScreenMapData();
+    scripting_area();
     ClearSprites();
     STORE_COORDINATES();
     B30_0d9d();

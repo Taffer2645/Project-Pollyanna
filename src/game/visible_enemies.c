@@ -40,6 +40,7 @@
 #include "game/map.h"
 #include "game/battle.h"
 #include "game/field.h"
+#include "game/overworld.h"
 #include "gfx/render.h"
 #include "platform/video.h"
 #include "platform/config.h"
@@ -86,6 +87,7 @@ static int s_live, s_field, s_frozen, s_swirl;
 static int s_next_cluster;
 static uint8_t s_pending;            /* a group touched, to fight */
 static int s_intangible;             /* frames the party can't be touched */
+static int s_repel_broke;            /* the Repel Ring's last charge was used */
 static int s_cell_x = -1, s_cell_y = -1;
 static unsigned s_frame;
 
@@ -704,12 +706,16 @@ void visible_enemies_reset(void) {
     clear_all();
     s_live = s_field = 0;
     s_intangible = 0;
+    s_repel_broke = 0;
     g_battle_initiative = INITIATIVE_NORMAL;
 }
 
 void visible_enemies_area(void) {
     s_field = 1;
     clear_all();
+    /* (Touched on the way through a door: that battle is off, and who
+     * would have begun it must not carry over to the next one.) */
+    g_battle_initiative = INITIATIVE_NORMAL;
 }
 
 void visible_enemies_pause(void) { s_live = 0; }
@@ -748,6 +754,12 @@ int visible_enemies_take_battle(void) {
     s_swirl_begun = 0;
     s_live = 0;
     return 1;
+}
+
+int visible_enemies_take_repel_break(void) {
+    const int broke = s_repel_broke;
+    s_repel_broke = 0;
+    return broke;
 }
 
 void visible_enemies_step(int free_walk) {
@@ -835,6 +847,14 @@ void visible_enemies_frame(void) {
         for (int i = 0; i < MAX_ENEMIES; i++) {
             Enemy *e = &s_e[i];
             if (!e->used || e->blink || !touching(e, px, py)) continue;
+            /* The Repel Ring: as it does a random battle, a group it is
+             * strong enough for costs it one charge and goes away. */
+            if (repel_ring_spend(e->group)) {
+                for (int k = 0; k < MAX_ENEMIES; k++)
+                    if (s_e[k].used && s_e[k].cluster == e->cluster) s_e[k].blink = BLINK_FRAMES;
+                if (!W(repel_counter)) s_repel_broke = 1;
+                break;
+            }
             g_battle_initiative = initiative(e, px, py);
             s_pending = e->group;
             s_frozen = 1;

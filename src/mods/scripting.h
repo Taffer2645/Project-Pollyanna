@@ -8,8 +8,9 @@
  * The game calls in at fixed points; nothing here runs unless a mod with
  * a script is turned on. */
 
-/* Loads and runs a mod's script once (from mods_apply). */
-void scripting_load(const char *mod_name, const char *dir, const char *script_path);
+/* Loads and runs a mod's script once (from mods_apply). Returns NULL, or
+ * why it failed for Settings (until the next call). */
+const char *scripting_load(const char *mod_name, const char *dir, const char *script_path);
 int scripting_active(void);
 
 /* game_reset: drops actors and queued actions; mods get "reset". */
@@ -17,7 +18,9 @@ void scripting_reset(void);
 /* Host side, once per game frame (game_tick): "frame" while the party is
  * free to walk, and actor animation. */
 void scripting_frame(void);
-/* Field loop: a new area was entered. */
+/* Field loop: the party goes to another area (its map is not loaded yet:
+ * no actors are drawn), and it was entered. */
+void scripting_leave_area(void);
 void scripting_area(void);
 /* Field loop, every step after the step animation: input, menus and
  * scripts may follow, so actors stop until scripting_step says the party
@@ -31,7 +34,8 @@ void scripting_step(int free_walk);
 uint8_t scripting_encounter(uint8_t group);
 void scripting_battle_start(uint8_t group);
 void scripting_battle_end(uint8_t group, int lost);
-/* KillTargetInY: an enemy fell; a script may change what it gives. */
+/* KillTargetInY: an enemy (enemies.txt's number) fell; a script may
+ * change what it gives. */
 void scripting_enemy_defeated(uint8_t enemy, unsigned *exp, unsigned *money);
 /* render_game_frame: actors over the field, under windows. off: the
  * picture's left margin; cx, cy: the field camera (world units). */

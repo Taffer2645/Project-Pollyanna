@@ -30,6 +30,8 @@ void visible_enemies_step(int free_walk);
 /* Field loop, before the buttons: a touched enemy's battle starts this
  * step (sets enemy_group). Returns 1 when it did. */
 int visible_enemies_take_battle(void);
+/* 1 once, when the Repel Ring sent a group away with its last charge. */
+int visible_enemies_take_repel_break(void);
 /* An enemy touched the party and the battle swirl has not begun yet. */
 int visible_enemies_touch_pending(void);
 /* B20_1630, the swirl, begins (with its white flash). */

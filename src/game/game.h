@@ -2,8 +2,11 @@
 #include <stdint.h>
 
 /* Battery RAM ($6000-$7FFF, the .srm format emulators and the recomp use). */
+/* 1 loaded; 0 no such file; -1 the file ends too soon: what it has is loaded. */
 int game_load_sram(const char *path);
 int game_save_sram(const char *path);
+/* A save slot differs from the file as last read or written. */
+int game_sram_changed(void);
 /* The game wrote a save slot (Game_Begin, Erase); the host writes the
  * battery file at the end of the frame. */
 void game_sram_written(void);

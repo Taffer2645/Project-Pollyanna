@@ -75,6 +75,13 @@ Never a ROM.
 - [ ] Leaving the app (home button) and coming back days later: the save
       and settings are kept even if Android closed it.
 - [ ] Turning the device: the picture follows, or stays as set.
+- [ ] The Back swipe (gesture navigation) opens and closes Settings every
+      time.
+- [ ] Quit game, then the app's icon: the game starts again on the first
+      tap.
+- [ ] Changing the display size in Android's settings with the game open:
+      it's still where it was on return. (Android itself closes the game
+      when the system's theme or icon colours change.)
 - [ ] Installing a new version over the old keeps the save (only with
       the same signing key: a build from your own PC and a release can't
       replace each other).
@@ -88,14 +95,16 @@ These haven't been tried on real hardware yet.
       game isn't on.
 - [ ] Map: follows the party; dragging with the mouse moves it, Follow
       brings it back; the slider, + and - and the mouse wheel zoom.
-- [ ] Map on a touch screen: dragging and the slider with a finger.
+- [ ] Map on a touch screen: dragging and the slider with a finger; a
+      second finger doesn't move it.
 - [ ] State: the numbers match the game's own State screen.
 - [ ] Goods: Use and Eat a healing item from the second screen; Give to
       another member (the game asks Who? on the main screen); Drop and
       Look. During a battle or a conversation it says "Can't do that now".
 - [ ] The keyboard still plays the game after clicking in the second
       window.
-- [ ] F11 in the second window fills its monitor; closing it turns the
+- [ ] F11 in the second window fills its monitor (only its own; held down,
+      it doesn't flicker); closing it turns the
       setting off; unplugging the second monitor closes it, plugging it
       back opens it again.
 - [ ] Mixed scaling (one monitor at 100%, the other at 150% or 200%): the
@@ -116,7 +125,8 @@ Not tried on a real device yet.
 - [ ] After touching it, the built-in controls (or a controller) still
       play the game.
 - [ ] Home and back: it leaves the other screen and comes back with the
-      app; unplugging and replugging a monitor.
+      app; unplugging and replugging a monitor; it comes back after that
+      screen turns or changes resolution.
 
 ## Mods and translations
 

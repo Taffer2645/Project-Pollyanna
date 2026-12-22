@@ -846,6 +846,16 @@ static void instant_rewards(void) {
     s_iw_pending = 1;
 }
 
+int battle_instant_pending(void) { return s_iw_pending; }
+
+/* game_reset: an instant win's box, or a level gained in silence, left
+ * half-way. */
+void battle_fixed_reset(void) {
+    s_iw_pending = 0;
+    s_mute = 0;
+    s_quiet = 0;
+}
+
 /* The win on the map, as EarthBound's: a flash and a blow, the win music,
  * then the battle's own win message and B31_0ca3's rewards, their
  * messages (EXP, level and stats, PSI, the item) in the map's dialogue
@@ -863,6 +873,9 @@ void battle_instant_show(void) {
     ChangeMusic(0x05); /* b_win */
     memcpy(&g_ram[RAM_BATTLER], s_iw_battlers, sizeof(s_iw_battlers));
     memcpy(&g_ram[BZ_REWARD], s_iw_reward, sizeof(s_iw_reward));
+    /* Won: BattleMain clears it as a battle starts, and none was fought. A
+     * last one run from left it set, and BattleRewardsRoutine gave nothing. */
+    g_ram[BZ_ENDTYPE] = 0;
     battle_field_text(1);
     s_mute = 1; /* only the party window; the messages go to the box */
     g_ram[ZP_printing_state] = 0;

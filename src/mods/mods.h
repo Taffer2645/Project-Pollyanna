@@ -35,8 +35,8 @@ uint8_t mod_patch_prg(int bank, uint16_t cpu);
 
 /* The player's own mods: .bps / .ips patches in the mods folder, or
  * folders there holding one, data files (moddata.h) and/or a Lua script
- * (with an optional
- * mod.ini: name, author, description, patch, script). Each is applied to the clean ROM on its own and
+ * (with an optional mod.ini: name, author, description, patch, script).
+ * Each is applied to the clean ROM on its own and
  * its changed bytes laid over the image in load order, so they stack and
  * later ones win where they overlap. A patch only changes data (graphics,
  * text, maps, stats, music): the game's code is the port's C code, so
@@ -52,7 +52,8 @@ typedef struct UserMod {
     int on;
     int started_on;      /* on when the game started (mods_apply): a change needs a restart */
     int restored;        /* MOTHER Restored's patch */
-    const char *problem; /* why it was not applied, or NULL */
+    char problem[128];   /* why it was not applied, or empty */
+    int no_main;         /* mod.ini names main.lua, but there is none */
 } UserMod;
 int mods_user_count(void);
 const UserMod *mods_user(int i);

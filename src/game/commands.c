@@ -885,6 +885,12 @@ int TalkButtonNeeds(int what) {
 
 int g_shop_list_open;
 
+void commands_reset(void) {
+    s_talk_button = 0;
+    g_shop_list_open = 0;
+    g_talk_request = 0;
+}
+
 /* B19_1814: shop menu from the script's item list. */
 int B19_1814(void) {
     if (TalkButtonNeeds(TB_CASH)) { /* the cash window, as the command window brings it */

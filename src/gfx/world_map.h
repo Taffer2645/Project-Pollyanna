@@ -8,6 +8,8 @@
 /* Opens it and waits until it is closed (the game's frames run, paused). */
 /* Returns 0 when there is no map of the place (world_map.c MAX_MAP_ROOMS). */
 int world_map_run(void);
+/* game_reset: the title screen came from inside it. */
+void world_map_reset(void);
 /* Draws it over the frame while it is open; 1 if it did. */
 int world_map_draw(void);
 

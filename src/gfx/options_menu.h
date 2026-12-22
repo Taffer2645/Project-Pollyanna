@@ -24,6 +24,8 @@ int options_is_open(void);
 void options_tap(float x, float y);
 /* 1 once, after Quit game > Yes: the program should end. */
 int options_take_quit(void);
+/* The save file couldn't be written: "Failed" instead of "Saved". */
+void options_save_failed(void);
 /* 1 once, after Title screen > Yes: back to the title. */
 int options_take_title(void);
 /* Open on a page the game asked for (it waits, still running, for it to

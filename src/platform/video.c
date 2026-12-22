@@ -27,6 +27,7 @@ static int s_flat_only;
 static SDL_Texture *s_picture;
 static int s_sprites_in;
 static int s_tex_w;
+static int s_resized; /* video_apply_resize */
 static int s_headless;
 /* Fit: the picture is first scaled up by whole numbers (nearest), then
  * the last fraction is smoothed ("sharp bilinear"): even, crisp pixels at
@@ -65,8 +66,19 @@ static int width_for_aspect(float aspect) {
     return w;
 }
 
+/* The frame's texture, for the current width. */
+static void frame_texture(void) {
+    if (!s_renderer || (s_texture && s_tex_w == g_fb.w)) return;
+    if (s_texture) SDL_DestroyTexture(s_texture);
+    s_texture = SDL_CreateTexture(s_renderer, SDL_PIXELFORMAT_ARGB8888,
+                                  SDL_TEXTUREACCESS_STREAMING, g_fb.w, g_fb.h);
+    SDL_SetTextureScaleMode(s_texture, SDL_SCALEMODE_NEAREST);
+    s_tex_w = g_fb.w;
+}
+
 void video_update_layout(void) {
     float aspect;
+    s_resized = 0;
     switch (g_config.aspect) {
     case ASPECT_4_3:   aspect = 256.0f / 240.0f * pixel_aspect(); break;
     case ASPECT_16_9:  aspect = 16.0f / 9.0f; break;
@@ -80,13 +92,11 @@ void video_update_layout(void) {
     }
     g_fb.w = width_for_aspect(aspect);
     g_fb.h = FB_H;
-    if (s_renderer && s_tex_w != g_fb.w) {
-        if (s_texture) SDL_DestroyTexture(s_texture);
-        s_texture = SDL_CreateTexture(s_renderer, SDL_PIXELFORMAT_ARGB8888,
-                                      SDL_TEXTUREACCESS_STREAMING, g_fb.w, g_fb.h);
-        SDL_SetTextureScaleMode(s_texture, SDL_SCALEMODE_NEAREST);
-        s_tex_w = g_fb.w;
-    }
+    frame_texture();
+}
+
+void video_apply_resize(void) {
+    if (s_resized) video_update_layout();
 }
 
 /* The window icon: the Earth from MOTHER's 1989 box art (assets/icon,
@@ -112,7 +122,7 @@ static void drop_textures(void);
 static int s_lola;
 int video_lola_ok(void) { return s_lola; }
 
-static int make_renderer(void) {
+static int make_renderer(int only_gpu) {
     s_renderer = SDL_CreateRenderer(s_window, "gpu");
     if (!s_renderer) {
         char w[96];
@@ -120,7 +130,7 @@ static int make_renderer(void) {
         lola_set_why(w);
     }
     s_lola = s_renderer && lola_prepare(s_renderer);
-    if (!s_renderer) s_renderer = SDL_CreateRenderer(s_window, NULL);
+    if (!s_renderer && !only_gpu) s_renderer = SDL_CreateRenderer(s_window, NULL);
     if (!s_renderer) return 0;
     video_apply_vsync();
     return 1;
@@ -137,7 +147,7 @@ int video_init(const char *title, int headless) {
     s_window = SDL_CreateWindow(title, w, h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!s_window) return 0;
     set_window_icon();
-    if (!make_renderer()) return 0;
+    if (!make_renderer(0)) return 0;
     if (g_config.fullscreen) SDL_SetWindowFullscreen(s_window, true);
     /* Nothing in the game uses the mouse: no pointer over the window. */
     SDL_HideCursor();
@@ -190,9 +200,53 @@ void video_set_window_scale(int scale) {
     SDL_SetWindowPosition(s_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 }
 
+/* The graphics driver restarted (an update, a crash it recovered from, a
+ * laptop changing GPU) and what was on the GPU is gone: start again with a
+ * new renderer. A driver can be away for some seconds, and SDL would then
+ * draw without the graphics card from there on: after "gpu", only "gpu" is
+ * tried, once a second, and any other after 10 tries. */
+static int s_lost, s_gpu_tries;
+static Uint64 s_lost_try;
+static void renew_renderer(void) {
+    if (s_lost_try && SDL_GetTicks() - s_lost_try < 1000) return;
+    s_lost_try = SDL_GetTicks();
+    if (s_renderer) s_gpu_tries = SDL_HasProperty(SDL_GetRendererProperties(s_renderer), SDL_PROP_RENDERER_GPU_DEVICE_POINTER) ? 10 : 0;
+    drop_textures();
+    lola_shutdown();
+    if (s_renderer) SDL_DestroyRenderer(s_renderer);
+    s_lost = !make_renderer(s_gpu_tries > 0);
+    if (s_gpu_tries) s_gpu_tries--;
+    frame_texture();
+    if (!s_lost) SDL_Log("The graphics device was lost; drawing again with a new one");
+}
+
+/* SDL says so (video_handle_event) for its other renderers, but not for
+ * "gpu": there, after an error while presenting, a command buffer of our
+ * own shows whether the device still takes any. */
+static int device_lost(void) {
+    SDL_GPUDevice *dev = SDL_GetPointerProperty(SDL_GetRendererProperties(s_renderer), SDL_PROP_RENDERER_GPU_DEVICE_POINTER, NULL);
+    if (!dev) return 0;
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(dev);
+    return !cmd || !SDL_SubmitGPUCommandBuffer(cmd);
+}
+
 void video_handle_event(const SDL_Event *e) {
-    if (e->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
-        video_update_layout();
+    switch (e->type) {
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        if (s_window && e->window.windowID == SDL_GetWindowID(s_window)) s_resized = 1;
+        break;
+    case SDL_EVENT_RENDER_TARGETS_RESET: /* Direct3D 9: only what was drawn into textures */
+        if (!s_window || e->render.windowID != SDL_GetWindowID(s_window)) break;
+        drop_textures();
+        frame_texture();
+        break;
+    case SDL_EVENT_RENDER_DEVICE_RESET:
+    case SDL_EVENT_RENDER_DEVICE_LOST:
+        if (s_window && e->render.windowID == SDL_GetWindowID(s_window)) s_lost = 1;
+        break;
+    default:
+        break;
+    }
 }
 
 static SDL_Texture *prescaled(int w, int h) {
@@ -892,7 +946,9 @@ static void drop_textures(void) {
     if (s_scan) SDL_DestroyTexture(s_scan);
     if (s_mask) SDL_DestroyTexture(s_mask);
     if (s_prescaled) SDL_DestroyTexture(s_prescaled);
-    s_scan = s_mask = s_prescaled = NULL;
+    if (s_round_tex) SDL_DestroyTexture(s_round_tex);
+    if (s_lcd) SDL_DestroyTexture(s_lcd);
+    s_scan = s_mask = s_prescaled = s_round_tex = s_lcd = NULL;
     for (int i = 0; i < VIDEO_MAX_SPRITES; i++) {
         if (s_spr[i].t) SDL_DestroyTexture(s_spr[i].t);
         s_spr[i].t = NULL;
@@ -991,7 +1047,10 @@ static const uint32_t *frame_for_filter(int *sprites_in) {
 }
 
 void video_present(float alpha) {
-    if (s_headless || !s_renderer) return;
+    if (s_headless) return;
+    if (s_lost) renew_renderer();
+    if (!s_renderer) { SDL_Delay(1); return; }
+    SDL_ClearError();
     int spr_in;
     s_layers_now = 0;
     const uint32_t *frame = frame_for_filter(&spr_in);
@@ -1032,6 +1091,7 @@ void video_present(float alpha) {
     touch_draw(s_renderer, ww, wh);
     present_shot();
     SDL_RenderPresent(s_renderer);
+    if (*SDL_GetError() && device_lost()) s_lost = 1;
 }
 
 /* The frame with the sprites over it (video_set_sprites) at k times its

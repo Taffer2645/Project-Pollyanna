@@ -12,6 +12,7 @@
 #include "gfx/smooth.h"
 #include "gfx/options_menu.h"
 #include "gfx/world_map.h"
+#include "platform/files.h"
 #include "platform/input.h"
 #include "platform/video.h"
 #include <stdio.h>
@@ -21,6 +22,8 @@
 #include "game/ui_layer.h"
 #include "game/info_bar.h"
 #include "game/overworld.h"
+#include "game/battle.h"
+#include "game/tap_walk.h"
 #include "game/port.h"
 #include "rom/rom.h"
 
@@ -45,30 +48,64 @@ void game_reset(void) {
     /* The port's own state of a menu the reset may leave mid-way (Settings
      * > Title screen can come from inside one). */
     g_menu_waiting = 0;
+    battle_reset();
+    commands_reset();
+    port_text_reset();
+    world_map_reset();
+    tap_walk_cancel();
+    hw_divert_windows(0);
     scripting_reset();
     visible_enemies_reset();
     g_hw.ppu_ctrl = 0x08; /* PPUC_SPR_TableF */
     g_hw.ppu_mask = 0;
     g_field_visible = 0;
     g_swirl_progress = -1;
-    g_scene_fill = 0;
+    g_scene_fill = g_scene_fill_from = g_scene_fill_always = 0;
     longjmp(s_reset, 1);
 }
 
-int game_load_sram(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    const size_t n = fread(g_wram, 1, sizeof(g_wram), f);
+/* The three save slots ($7700-$7FFF; B19_1ebb), and the battery file as
+ * last read or written: what of it this run changed is only a slot that
+ * differs from it (the rest of the RAM is working memory). */
+enum { SLOTS = 0x1700, SLOT_SIZE = 0x300 };
+static uint8_t s_on_disk[sizeof(g_wram)];
+
+/* The bytes read, up to the file's 8 KB; -1 when there is no file. */
+static int read_sram(const char *path, uint8_t *to) {
+    FILE *f = fopen_utf8(path, "rb");
+    if (!f) return -1;
+    const int n = (int)fread(to, 1, sizeof(g_wram), f);
     fclose(f);
-    return n == sizeof(g_wram);
+    return n;
 }
 
+int game_load_sram(const char *path) {
+    /* (Of a file cut short, a slot that isn't whole fails the game's own
+     * checksum, B19_1ed3, and shows as empty.) */
+    const int n = read_sram(path, g_wram);
+    memcpy(s_on_disk, g_wram, sizeof(s_on_disk));
+    return n < 0 ? 0 : n == (int)sizeof(g_wram) ? 1 : -1;
+}
+
+static int slot_changed(int i) { return memcmp(&g_wram[SLOTS + i * SLOT_SIZE], &s_on_disk[SLOTS + i * SLOT_SIZE], SLOT_SIZE) != 0; }
+int game_sram_changed(void) { return slot_changed(0) || slot_changed(1) || slot_changed(2); }
+
 int game_save_sram(const char *path) {
-    FILE *f = fopen(path, "wb");
+    /* Slots this run didn't touch are kept as the file has them now:
+     * another copy of the game may have saved there since. */
+    static uint8_t now[sizeof(g_wram)];
+    if (read_sram(path, now) == (int)sizeof(now))
+        for (int i = 0; i < 3; i++)
+            if (!slot_changed(i)) memcpy(&g_wram[SLOTS + i * SLOT_SIZE], &now[SLOTS + i * SLOT_SIZE], SLOT_SIZE);
+    /* Over the old bytes: emptied first ("wb"), a crash or a power cut just
+     * then would leave a file cut short. */
+    FILE *f = fopen_utf8(path, "r+b");
+    if (!f) f = fopen_utf8(path, "wb");
     if (!f) return 0;
     const size_t n = fwrite(g_wram, 1, sizeof(g_wram), f);
-    fclose(f);
-    return n == sizeof(g_wram);
+    if (fclose(f) || n != sizeof(g_wram)) return 0;
+    memcpy(s_on_disk, g_wram, sizeof(s_on_disk));
+    return 1;
 }
 
 void game_set_boot_slot(int slot) { s_boot_slot = slot; }

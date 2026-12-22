@@ -30,6 +30,8 @@ void lang_choose(int i);
 /* The translation of an English string in the language chosen; NULL to
  * show it as it is. */
 const char *lang_text(const char *en);
+/* The same, or the English when there is none. */
+const char *lang_tr(const char *en);
 
 /* Every translatable string (the built-in Japanese table's English). */
 int lang_catalogue_count(void);
@@ -43,3 +45,5 @@ int lang_check(const char *path);
  * can draw a code point in the font of the ROM loaded. */
 int lang_cells(const char *s);
 int lang_drawable(unsigned cp);
+/* A hint shows whole on its two lines, wrapped as Settings does. */
+int lang_hint_fits(const char *s);

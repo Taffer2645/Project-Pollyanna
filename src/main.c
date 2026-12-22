@@ -8,6 +8,7 @@
 #include "gfx/render.h"
 #include "gfx/smooth.h"
 #include "platform/config.h"
+#include "platform/files.h"
 #include "platform/input.h"
 #include "game/tap_walk.h"
 #include "platform/script.h"
@@ -23,15 +24,6 @@
 #include "mods/moddata.h"
 #include "game/visible_enemies.h"
 
-#define CONFIG_FILE "pollyanna.ini"
-#define SAVE_FILE "pollyanna.srm"
-
-/* Earlier builds named the ini and save mother1.*: they carry over. */
-static void rename_old(const char *old_name, const char *name) {
-    FILE *f = fopen(name, "rb");
-    if (f) { fclose(f); return; }
-    rename(old_name, name);
-}
 /* NTSC NES frame rate; the game logic is tied to it. */
 #define TICK_NS ((Uint64)(1e9 / 60.0988))
 
@@ -98,7 +90,7 @@ static int pick_rom(char *err, size_t err_len) {
 #endif
         if (ok && rom_load(path, err, err_len)) {
             SDL_strlcpy(g_config.rom_path, path, sizeof(g_config.rom_path));
-            config_save(&g_config, CONFIG_FILE);
+            config_save(&g_config, config_path());
             return 1;
         }
 #ifdef SDL_PLATFORM_ANDROID
@@ -118,26 +110,28 @@ static int find_rom_nearby(char *err, size_t err_len) {
     (void)err; (void)err_len;
     return 0; /* the app's storage holds only the ROM it was given */
 #else
-    const char *dirs[2] = { SDL_GetBasePath(), "." };
-    for (int d = 0; d < 2; d++) {
+    /* (Both as full paths: the ini's ROM must be found from any folder.) */
+    char *cwd = SDL_GetCurrentDirectory();
+    const char *dirs[2] = { SDL_GetBasePath(), cwd };
+    int found = 0;
+    for (int d = 0; d < 2 && !found; d++) {
         if (!dirs[d]) continue;
         int n = 0;
         char **files = SDL_GlobDirectory(dirs[d], "*.nes", SDL_GLOB_CASEINSENSITIVE, &n);
         if (!files) continue;
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < n && !found; i++) {
             char path[sizeof(g_config.rom_path)];
-            if (d == 0) SDL_snprintf(path, sizeof(path), "%s%s", dirs[d], files[i]);
-            else SDL_strlcpy(path, files[i], sizeof(path));
+            SDL_snprintf(path, sizeof(path), "%s%s", dirs[d], files[i]);
             if (rom_load(path, err, err_len)) {
                 SDL_strlcpy(g_config.rom_path, path, sizeof(g_config.rom_path));
-                if (!getenv("M1_INI")) config_save(&g_config, CONFIG_FILE);
-                SDL_free(files);
-                return 1;
+                if (!getenv("M1_INI")) config_save(&g_config, config_path());
+                found = 1;
             }
         }
         SDL_free(files);
     }
-    return 0;
+    SDL_free(cwd);
+    return found;
 #endif
 }
 
@@ -148,9 +142,38 @@ static void usage(void) {
             "       ProjectPollyanna --export-lang file.txt | --check-lang file.txt\n");
 }
 
+/* Phones close apps in the background without asking: keep the battery
+ * file and settings safe whenever it leaves. As the event is sent, not
+ * when it is polled: Android stops the program in between, until the
+ * player is back. (This thread's, between two game frames.) */
+static bool SDLCALL save_on_leaving(void *write_saves, SDL_Event *e) {
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND || e->type == SDL_EVENT_TERMINATING) {
+        if (write_saves && game_sram_changed()) game_save_sram(save_path());
+        config_save(&g_config, config_path());
+    }
+    return true;
+}
+
+/* A save file that ends too soon (the PC went off while it was written,
+ * a copy that didn't finish): the slots it still has are loaded. Says so,
+ * and keeps it as it is under another name before the game writes a whole
+ * one in its place. */
+static void save_damaged(const char *path, int keep, int headless) {
+    char copy[1100], msg[2600];
+    SDL_snprintf(copy, sizeof(copy), "%s.damaged", path);
+    SDL_PathInfo info;
+    const int kept = keep && SDL_GetPathInfo(path, &info) && info.size > 0 && SDL_CopyFile(path, copy);
+    SDL_snprintf(msg, sizeof(msg), "Your save file is damaged: part of it is missing. Saves that are still whole "
+                 "can be played; the others show as empty.\n\n%s%s%s", path,
+                 kept ? "\n\nThe damaged file was also kept as:\n" : "", kept ? copy : "");
+    fprintf(stderr, "%s\n", msg);
+    if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Project Pollyanna", msg, NULL);
+}
+
 int main(int argc, char **argv) {
     const char *rom_arg = NULL, *script_arg = NULL, *save_arg = NULL, *make_mod = NULL, *make_name = NULL, *export_dir = NULL, *export_lang = NULL, *check_lang = NULL;
     int headless = 0, slot = 0, ips = 0;
+    console_attach();
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--rom") && i + 1 < argc) rom_arg = argv[++i];
         else if (!strcmp(argv[i], "--script") && i + 1 < argc) script_arg = argv[++i];
@@ -173,13 +196,11 @@ int main(int argc, char **argv) {
         if (dir) chdir(dir);
     }
 #endif
-    rename_old("mother1.ini", CONFIG_FILE);
-    rename_old("mother1.srm", SAVE_FILE);
     config_defaults(&g_config);
     /* Debug: M1_INI=<path> reads the settings from there, and nothing is
      * saved (config_save): playtest sweeps with chosen settings. */
     if (getenv("M1_INI")) config_load(&g_config, getenv("M1_INI"));
-    else if (!config_load(&g_config, CONFIG_FILE)) config_save(&g_config, CONFIG_FILE);
+    else if (!config_load(&g_config, config_path())) config_save(&g_config, config_path());
     /* --rom is for this run only: the ini keeps its own ROM. */
     char ini_rom[sizeof(g_config.rom_path)];
     memcpy(ini_rom, g_config.rom_path, sizeof(ini_rom));
@@ -201,9 +222,11 @@ int main(int argc, char **argv) {
      * with --rom or dragged on is for this run only, so it is not asked for
      * again here. */
     if (!rom_ok && !rom_arg) {
-        /* Not found, or not a supported ROM: look for one in the folder. */
-        char err2[700];
-        if (find_rom_nearby(err2, sizeof(err2))) rom_ok = 1;
+        /* Not found, or not a supported ROM: the ini's name as from the
+         * ini's own folder, then any in the program's folder. */
+        char err2[700], path[1600];
+        data_file(g_config.rom_path, path, sizeof(path));
+        if (rom_load(path, err2, sizeof(err2)) || find_rom_nearby(err2, sizeof(err2))) rom_ok = 1;
     }
     if (!rom_ok && !headless && !make_mod && !export_dir && !export_lang && !check_lang && !rom_arg) {
         if (!pick_rom(err, sizeof(err))) { SDL_Quit(); return 0; }
@@ -274,12 +297,18 @@ int main(int argc, char **argv) {
     }
     /* Saves: the port keeps its own battery file; --save reads another
      * (an emulator or recomp .srm) without writing to it. */
-    const char *save_path = save_arg ? save_arg : SAVE_FILE;
-    if (!game_load_sram(save_path) && slot > 0)
-        fprintf(stderr, "No save file at %s; --slot needs one.\n", save_path);
+    const char *save_file = save_arg ? save_arg : save_path();
+    /* Debug: M1_HEADLESS_SAVES=1 lets a headless run write its saves too. */
+    const int write_saves = (!headless || getenv("M1_HEADLESS_SAVES")) && !save_arg;
+    const int loaded = game_load_sram(save_file);
+    if (!loaded && slot > 0)
+        fprintf(stderr, "No save file at %s; --slot needs one.\n", save_file);
+    if (loaded < 0) save_damaged(save_file, write_saves, headless);
     game_set_boot_slot(slot);
     game_init();
 
+    static int saves = 1;
+    if (!headless) SDL_AddEventWatch(save_on_leaving, write_saves ? &saves : NULL);
     int quit = 0, exit_code = 0;
     Uint64 last = SDL_GetTicksNS(), acc = 0;
     while (!quit) {
@@ -291,12 +320,6 @@ int main(int argc, char **argv) {
             if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && video_window() &&
                 e.window.windowID == SDL_GetWindowID(video_window())) quit = 1;
             if (second_window_event(&e)) continue;
-            /* Phones close apps in the background without asking: keep
-             * the battery file and settings safe whenever it leaves. */
-            if (e.type == SDL_EVENT_WILL_ENTER_BACKGROUND || e.type == SDL_EVENT_TERMINATING) {
-                if (!headless && !save_arg) game_save_sram(SAVE_FILE);
-                config_save(&g_config, CONFIG_FILE);
-            }
             input_handle_event(&e);
             video_handle_event(&e);
             audio_handle_event(&e);
@@ -327,6 +350,7 @@ int main(int argc, char **argv) {
          * its 4 is drawn, so a slower machine keeps up and the sound does
          * not run dry. */
         const int render_each = script_active() || (g_smooth_capture && !ff);
+        if (ticks > 0) video_apply_resize();
         for (int t = 0; t < ticks && !quit; t++) {
             uint8_t spad = script_tick(&quit, &exit_code);
             if (headless) spad |= tap_walk_pad(spad); /* (input_update does it otherwise) */
@@ -343,12 +367,13 @@ int main(int argc, char **argv) {
             } else {
                 input_update(spad);
             }
-            if (g_input.actions_pressed & ACT_FULLSCREEN) video_toggle_fullscreen();
+            if ((g_input.actions_pressed & ACT_FULLSCREEN) && !second_window_toggle_fullscreen()) video_toggle_fullscreen();
             if ((g_input.actions_pressed & ACT_TALK) && g_config.talk_button) g_talk_request = REAL_FRAMES() + 1;
             /* The options screen pauses the game: Esc anywhere, or SELECT
              * on the title and file select. */
             if (options_is_open()) {
                 options_update(g_input.pad_pressed);
+                if (game_take_sram_written() && write_saves && !game_save_sram(save_path())) options_save_failed();
                 if (g_input.actions_pressed & ACT_OPTIONS) options_update(PAD_B);
                 if (options_take_quit()) { quit = 1; break; }
                 if (options_take_title()) sched_request_jump(game_reset);
@@ -394,8 +419,7 @@ int main(int argc, char **argv) {
                 g_music_hold = 0;
             }
             /* Write the battery file as soon as the game saves. */
-            /* Debug: M1_HEADLESS_SAVES=1 lets a headless run write it too. */
-            if (game_take_sram_written() && (!headless || getenv("M1_HEADLESS_SAVES")) && !save_arg) game_save_sram(SAVE_FILE);
+            if (game_take_sram_written() && write_saves && !game_save_sram(save_path())) options_save_failed();
             /* Scripts screenshot exact frames, and smooth motion blends
              * the last two, so both render every tick. */
             if (render_each) game_render();
@@ -416,11 +440,14 @@ int main(int argc, char **argv) {
         }
     }
 
+    SDL_RemoveEventWatch(save_on_leaving, write_saves ? &saves : NULL);
     game_shutdown();
-    if (!headless && !save_arg) game_save_sram(SAVE_FILE);
+    /* Only a slot this run changed and couldn't write yet: the file may
+     * hold newer saves (another copy of the game, a save put back). */
+    if (!headless && !save_arg && game_sram_changed()) game_save_sram(save_path());
     if (getenv("M1_ASPECT")) g_config.aspect = saved_aspect; /* keep the ini as it was */
     if (rom_arg) memcpy(g_config.rom_path, ini_rom, sizeof(ini_rom));
-    config_save(&g_config, CONFIG_FILE);
+    config_save(&g_config, config_path());
     audio_shutdown();
     audio_dump_close();
     input_shutdown();

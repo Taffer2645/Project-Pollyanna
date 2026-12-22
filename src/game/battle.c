@@ -2418,6 +2418,21 @@ static void roll_end(void) {
     B31_15e5();
 }
 
+/* game_reset: the port's own state of a battle left half-way. */
+void battle_reset(void) {
+    battle_fixed_reset();
+    g_frame_hook = NULL; /* (roll_frame) */
+    s_roll_on = 0;
+    s_roll_text_busy = s_roll_dirty = s_roll_final = 0;
+    s_fast = 0;
+    s_instant = 0;
+    s_field_text = 0;
+    g_text_battle = 0;
+    g_text_after_break = NULL;
+    g_battle_random = 0;
+    g_battle_member_mask = 0;
+}
+
 /* Damage to a party member while rolling: only the target moves.
  * Returns 1 when it was taken that way. */
 static int roll_damage(uint8_t y, uint16_t dmg) {
@@ -2849,7 +2864,9 @@ static void KillTargetInY(uint8_t y) {
         B31_15e5();
         return;
     }
-    const uint8_t enemy = BTL(BF_ID, y);
+    /* Which enemy it is, for mods: BF_ID is only its group's number + 1,
+     * but CopyEnemy keeps where its data is. */
+    const uint8_t enemy = (uint8_t)((btl16(BF_FULL, y) - 0x8000) >> 5);
     BTL(BF_ID, y) = 0;
     { /* the last enemy down: KO_TARGET's RESET_HPPP_ROLLING */
         int left = 0;

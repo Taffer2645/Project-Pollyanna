@@ -2,6 +2,7 @@
 #include "gfx/lang.h"
 #include "gfx/options_jp.h"
 #include "platform/config.h"
+#include "platform/files.h"
 #include "rom/rom.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -19,14 +20,14 @@ static char *s_buf;
 static struct { const char *en, *tr; } s_entry[MAX_ENTRIES];
 static int s_entries;
 
-/* "English = translation" lines; `language = Name` names it. Returns the
+/* "English = translation" lines; `language = Name` names it (the export
+ * leaves the name to fill in). Returns the
  * number of pairs; *name gets the language's name, if given. A line
  * that isn't one is reported (line numbers in *bad, at most nbad). */
 static int parse(char *buf, char *name, size_t name_n, int *bad, int nbad, int *bad_n) {
     int n = 0, line = 0;
     if (bad_n) *bad_n = 0;
     s_entries = 0;
-    if ((unsigned char)buf[0] == 0xef && (unsigned char)buf[1] == 0xbb && (unsigned char)buf[2] == 0xbf) buf += 3; /* BOM */
     for (char *ln = buf, *next; ln && *ln; ln = next) {
         next = strchr(ln, '\n');
         if (next) *next++ = 0;
@@ -37,6 +38,7 @@ static int parse(char *buf, char *name, size_t name_n, int *bad, int nbad, int *
         if (!*ln || *ln == '#') continue;
         char *eq = strstr(ln, " = ");
         if (!eq) {
+            if (!strcmp(ln, "language =")) continue;
             if (bad && bad_n && *bad_n < nbad) bad[(*bad_n)++] = line;
             continue;
         }
@@ -56,6 +58,38 @@ static int parse(char *buf, char *name, size_t name_n, int *bad, int nbad, int *
     return n;
 }
 
+/* What a text fills in ("%s: change  %s: clear": "ss"), in order. Returns
+ * how many, or -1 when it has a % that isn't %s or %u ("%%" shows one). */
+static int fill_ins(const char *s, char *out, int max) {
+    int n = 0;
+    for (; *s; s++) {
+        if (*s != '%') continue;
+        s++;
+        if (*s == '%') continue;
+        if ((*s != 's' && *s != 'u') || n + 1 >= max) return -1;
+        out[n++] = *s;
+    }
+    out[n] = 0;
+    return n;
+}
+
+/* The program fills in an English text with %s or %u in it, so its
+ * translation must have the same ones, in the same order, and no other %:
+ * anything else would have it read what isn't there. (Without one, a % is
+ * only a character.) */
+static int fills_alike(const char *en, const char *tr) {
+    char a[8], b[8];
+    return fill_ins(en, a, sizeof(a)) <= 0 || (fill_ins(tr, b, sizeof(b)) >= 0 && !strcmp(a, b));
+}
+
+/* UTF-8 throughout: a file saved in an editor's own ("ANSI") encoding has
+ * other bytes for its accents. */
+static int is_utf8(const char *s) {
+    while (*s)
+        if (SDL_StepUTF8(&s, NULL) == SDL_INVALID_UNICODE_CODEPOINT) return 0;
+    return 1;
+}
+
 static void unload(void) {
     SDL_free(s_buf);
     s_buf = NULL;
@@ -64,9 +98,17 @@ static void unload(void) {
 
 static int load(const char *path) {
     unload();
-    s_buf = SDL_LoadFile(path, NULL);
+    s_buf = load_text_file(path);
     if (!s_buf) return 0;
+    if (!is_utf8(s_buf)) fprintf(stderr, "[lang] %s: not UTF-8 text, so accents are missing (save it as UTF-8)\n", path);
     parse(s_buf, NULL, 0, NULL, 0, NULL);
+    /* A line that would go wrong is left in English. */
+    int n = 0;
+    for (int i = 0; i < s_entries; i++) {
+        if (fills_alike(s_entry[i].en, s_entry[i].tr)) s_entry[n++] = s_entry[i];
+        else fprintf(stderr, "[lang] %s: \"%s\" stays in English: its translation needs the same %%s or %%u\n", path, s_entry[i].en);
+    }
+    s_entries = n;
     return 1;
 }
 
@@ -84,7 +126,7 @@ static SDL_EnumerationResult SDLCALL scan_file(void *ud, const char *dir, const 
     snprintf(s_file[s_files].path, sizeof(s_file[s_files].path), "%s%s", dir, f);
     /* Its name: the language = line (else the file's name). */
     snprintf(s_file[s_files].name, sizeof(s_file[s_files].name), "%s", code);
-    char *buf = SDL_LoadFile(s_file[s_files].path, NULL);
+    char *buf = load_text_file(s_file[s_files].path);
     if (buf) {
         char name[48] = "";
         parse(buf, name, sizeof(name), NULL, 0, NULL);
@@ -138,6 +180,28 @@ const char *lang_text(const char *en) {
 
 int lang_catalogue_count(void) { return jp_text_count(); }
 const char *lang_catalogue(int i) { return jp_text_english(i); }
+static int in_catalogue(const char *en) {
+    for (int i = 0; i < lang_catalogue_count(); i++)
+        if (!strcmp(lang_catalogue(i), en)) return 1;
+    return 0;
+}
+
+const char *lang_tr(const char *s) {
+    const char *t = lang_text(s);
+    /* Debug: M1_LANGCHECK=1 prints text shown that isn't in the catalogue
+     * (once each), to find what's missing from the table. */
+    if (!t && getenv("M1_LANGCHECK") && !in_catalogue(s)) {
+        static char seen[64][64];
+        static int n;
+        int found = 0;
+        for (int i = 0; i < n && !found; i++) found = !strcmp(seen[i], s);
+        if (!found && n < 64) {
+            snprintf(seen[n++], sizeof(seen[0]), "%s", s);
+            fprintf(stderr, "[lang] not in the table: \"%s\"\n", s);
+        }
+    }
+    return t ? t : s;
+}
 
 /* ------------------------------------------------------------------ */
 /* Export and check                                                     */
@@ -145,7 +209,7 @@ const char *lang_catalogue(int i) { return jp_text_english(i); }
 static void put_line(FILE *f, const char *en, const char *tr) { fprintf(f, "%s = %s\n", en, tr ? tr : en); }
 
 int lang_export(const char *path) {
-    FILE *f = fopen(path, "w");
+    FILE *f = fopen_utf8(path, "w");
     if (!f) return 1;
     fprintf(f, "# Project Pollyanna: the port's own text (Settings, its hints, the\n"
                "# second screen) in another language. Put this file in a folder named\n"
@@ -156,7 +220,7 @@ int lang_export(const char *path) {
                "# (a key or button name, a number): keep them. Hints wrap onto two\n"
                "# lines; anything else must fit where the English is. Check it with\n"
                "# --check-lang <this file> (docs/TRANSLATING.md).\n#\n"
-               "# The game's font has A-Z, a-z, 0-9 and ! ? . , : ; - / ( ) \" ' $ +;\n"
+               "# The game's font has A-Z, a-z, 0-9 and ! ? . , : ; - / ( ) \" ' $ + %%;\n"
                "# the port adds a e i o u with an acute, grave, circumflex or\n"
                "# diaeresis accent, a o n with a tilde, a with a ring, c with a\n"
                "# cedilla, y with a diaeresis, sharp s, and inverted ! and ?.\n"
@@ -186,38 +250,47 @@ int lang_cells(const char *s) {
     return n;
 }
 
-/* The widest anything but a hint may be: the Settings window's inside
- * (hints wrap onto two such lines). */
+/* The widest anything but a hint may be: the Settings window's inside. */
 enum { LINE_CELLS = 28 };
 
+/* A string's text in the file read last, or the English. */
+static const char *entry_text(const char *en) {
+    for (int i = 0; i < s_entries; i++)
+        if (!strcmp(s_entry[i].en, en)) return s_entry[i].tr;
+    return en;
+}
+
 int lang_check(const char *path) {
-    char *buf = SDL_LoadFile(path, NULL);
+    char *buf = load_text_file(path);
     if (!buf) { fprintf(stderr, "%s: can't read it\n", path); return 1; }
     int bad[16], nbad = 0, problems = 0;
+    const int utf8 = is_utf8(buf);
+    if (!utf8) { printf("%s: not UTF-8 text (save it as UTF-8)\n", path); problems++; }
     char name[48] = "";
     const int n = parse(buf, name, sizeof(name), bad, 16, &nbad);
     for (int i = 0; i < nbad; i++) { printf("%s line %d: not \"English = translation\"\n", path, bad[i]); problems++; }
     if (!name[0]) { printf("%s: no \"language = <its name>\" line (Settings shows the file's name)\n", path); }
     for (int i = 0; i < n; i++) {
         const char *en = s_entry[i].en, *tr = s_entry[i].tr;
-        int known = 0;
-        for (int k = 0; k < lang_catalogue_count() && !known; k++) known = !strcmp(lang_catalogue(k), en);
-        if (!known) { printf("\"%s\": not text the port shows (changed or misspelt?)\n", en); problems++; continue; }
+        if (!in_catalogue(en)) { printf("\"%s\": not text the port shows (changed or misspelt?)\n", en); problems++; continue; }
         const int hint = jp_text_is_hint(en);
-        const int cells = lang_cells(tr), limit = hint ? LINE_CELLS * 2 - 1 : LINE_CELLS;
-        if (cells > limit)
-            { printf("\"%s\": %d characters, at most %d fit%s\n", en, cells, limit, hint ? " (two lines)" : ""); problems++; }
+        const int cells = lang_cells(tr);
+        if (hint && !lang_hint_fits(tr))
+            { printf("\"%s\": too long: a hint is two lines of 29 characters, ended at a space\n", en); problems++; }
+        else if (!hint && cells > LINE_CELLS)
+            { printf("\"%s\": %d characters, at most %d fit\n", en, cells, LINE_CELLS); problems++; }
         else if (!hint && cells > lang_cells(en) + 4 && cells > 12)
             printf("\"%s\": %d characters against the English's %d: check it fits on screen\n", en, cells, lang_cells(en));
-        int pe = 0, pt = 0;
-        for (const char *p = en; *p; p++) pe += *p == '%';
-        for (const char *p = tr; *p; p++) pt += *p == '%';
-        if (pe != pt) { printf("\"%s\": keep its %%s or %%u, as many as the English has\n", en); problems++; }
-        for (const char *p = tr; *p;) {
+        if (!fills_alike(en, tr)) { printf("\"%s\": keep its %%s or %%u, as many as the English has and in its order (a percent sign is %%%% there)\n", en); problems++; }
+        for (const char *p = tr; utf8 && *p;) {
             const unsigned cp = next_cp(&p);
             if (!lang_drawable(cp)) { printf("\"%s\": can't draw U+%04X in this game's font\n", en, cp); problems++; break; }
         }
     }
+    /* The info bar's State line is both, and a number of up to 6 digits
+     * for the %u. */
+    const int bar = lang_cells(entry_text("Next lv %u")) + 4 + 2 + lang_cells(entry_text("Start: Unequip"));
+    if (bar > 31) printf("\"Next lv %%u\" and \"Start: Unequip\" share a line of 31 characters: %d with a long number, so its end can be cut off\n", bar);
     printf("%s: %d translations, %d of %d strings, %d problem%s\n", path, n, n, lang_catalogue_count(), problems, problems == 1 ? "" : "s");
     s_entries = 0;
     SDL_free(buf);

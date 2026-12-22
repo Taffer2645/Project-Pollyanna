@@ -8,6 +8,8 @@
 #include "game/map.h"
 #include "game/battle.h"
 #include "game/overworld.h"
+#include "game/ui_layer.h"
+#include "engine/hw.h"
 #include "gfx/render.h"
 #include "game/enemy_art.h"
 #include "mods/moddata.h"
@@ -21,10 +23,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MAX_MODS = 32, MAX_SPRITES = 128, MAX_QUEUE = 8, MSG_LEN = 512 };
+/* (MAX_SPRITES: the mods' own pictures, and two sizes of each enemy
+ * group's, enemy_sprite.) */
+enum { MAX_MODS = 32, MAX_SPRITES = 512, MAX_QUEUE = 16, MSG_LEN = 1001 };
 /* Instructions one call into a script may run before it is stopped (a
- * script stuck in a loop must not hang the game). */
+ * script stuck in a loop must not hang the game), counted this many at a
+ * time over every coroutine the call runs. */
 #define CALL_BUDGET 20000000
+#define BUDGET_STEP 10000
 
 static lua_State *L;
 static int s_mod_n;
@@ -33,7 +39,7 @@ static int s_cur_mod = -1; /* the mod whose code is running */
 
 /* Field state the hooks keep. */
 static int s_live;   /* the party walks freely: actors move */
-static int s_field;  /* the field is up (not a battle): actors drawn */
+static int s_field;  /* the area is loaded: actors drawn */
 static uint8_t s_queued_battle;
 static char s_queued_msg[MAX_QUEUE][MSG_LEN];
 static int s_msg_n;
@@ -44,21 +50,59 @@ static int s_sprite_n;
 
 /* ---- Calling into Lua ---------------------------------------------- */
 
+static int s_spent; /* what this call has run */
+static int s_calls; /* calls into a script under way (one inside another) */
+
+/* Each Lua thread counts on its own: a coroutine takes this hook from the
+ * thread that made it, and its count goes on from one resume to the next.
+ * So the hook only adds up, and what is added up starts at 0 with each
+ * call: a coroutine kept for the whole game isn't stopped for what it ran
+ * in earlier ones. */
 static void budget_hook(lua_State *l, lua_Debug *ar) {
     (void)ar;
-    luaL_error(l, "the script ran too long (an endless loop?)");
+    const int step = lua_gethookcount(l);
+    s_spent += step;
+    if (s_spent < CALL_BUDGET) {
+        if (step != BUDGET_STEP) lua_sethook(l, budget_hook, LUA_MASKCOUNT, BUDGET_STEP);
+        return;
+    }
+    /* Used up: every instruction from here on fails, so a loop around a
+     * pcall ends too. */
+    s_spent = CALL_BUDGET;
+    lua_sethook(l, budget_hook, LUA_MASKCOUNT, 1);
+    if (l != L) lua_sethook(L, budget_hook, LUA_MASKCOUNT, 1);
+    luaL_where(l, 0); /* (the function running, not its caller) */
+    lua_pushliteral(l, "the script ran too long (an endless loop?)");
+    lua_concat(l, 2);
+    lua_error(l);
 }
 
 static const char *mod_label(void) { return s_cur_mod >= 0 ? s_mod_name[s_cur_mod] : "script"; }
 
+/* lua_pcall, within the budget of the call under way or its own. */
+static int guarded(lua_State *l, int nargs, int nres) {
+    if (!s_calls++) {
+        s_spent = 0;
+        lua_sethook(L, budget_hook, LUA_MASKCOUNT, BUDGET_STEP);
+    }
+    const int r = lua_pcall(l, nargs, nres, 0);
+    if (!--s_calls) lua_sethook(L, NULL, 0, 0);
+    return r;
+}
+
+/* An error's text (scripts may raise anything). */
+static const char *error_text(lua_State *l) {
+    const char *e = lua_tostring(l, -1);
+    return e ? e : "an error that isn't text";
+}
+
 /* Calls the function on the stack below its nargs arguments; nres
  * results are left on success. 0 on error (logged, nothing left). */
+static char s_error[256]; /* the last one */
 static int pcall(int nargs, int nres) {
-    lua_sethook(L, budget_hook, LUA_MASKCOUNT, CALL_BUDGET);
-    const int r = lua_pcall(L, nargs, nres, 0);
-    lua_sethook(L, NULL, 0, 0);
-    if (r != LUA_OK) {
-        fprintf(stderr, "[mods] %s: %s\n", mod_label(), lua_tostring(L, -1));
+    if (guarded(L, nargs, nres) != LUA_OK) {
+        snprintf(s_error, sizeof(s_error), "%s", error_text(L));
+        fprintf(stderr, "[mods] %s: %s\n", mod_label(), error_text(L));
         lua_pop(L, 1);
         return 0;
     }
@@ -138,6 +182,13 @@ static void open_sandbox(void) {
     lua_setfield(L, LUA_REGISTRYINDEX, "pp_handlers");
     lua_newtable(L);
     lua_setfield(L, LUA_REGISTRYINDEX, "pp_actors");
+    /* Whose each actor is: [actor] = mod, for as long as it's in use. */
+    lua_newtable(L);
+    lua_createtable(L, 0, 1);
+    lua_pushliteral(L, "k");
+    lua_setfield(L, -2, "__mode");
+    lua_setmetatable(L, -2);
+    lua_setfield(L, LUA_REGISTRYINDEX, "pp_owners");
 }
 
 /* ---- The game API ------------------------------------------------------ */
@@ -181,7 +232,7 @@ static int l_area(lua_State *l) {
  * Map_TileProperties entry (GetMapTileProperty) blocks no quarter and is
  * not a solid cell ($10, refused in every direction by movement_check). */
 static int walkable_at(double x, double y) {
-    if (x < 0 || y < 0 || x >= 16384 || y >= 16384) return 0;
+    if (!(x >= 0 && y >= 0 && x < 16384 && y < 16384)) return 0; /* (nor NaN) */
     const MapTile t = map_tile_at((uint16_t)(x * 4), (uint16_t)(y * 4));
     const MapSector sec = map_sector_at((uint16_t)(x * 4), (uint16_t)(y * 4));
     const uint8_t ts = (t.metatile & 0x80) ? sec.ts2 : sec.ts1;
@@ -195,16 +246,28 @@ static int l_walkable(lua_State *l) {
     return 1;
 }
 
-static int l_battle(lua_State *l) {
+/* The enemy groups there are (0 is none): battles.txt's numbers. */
+static int is_group(lua_Integer g) { return g > 0 && g < g_battle_count; }
+static uint8_t group_arg(lua_State *l) {
     const lua_Integer g = luaL_checkinteger(l, 1);
-    luaL_argcheck(l, g > 0 && g < 256, 1, "enemy group 1-255");
-    s_queued_battle = (uint8_t)g;
+    if (!is_group(g)) luaL_argerror(l, 1, lua_pushfstring(l, "enemy group 1-%d", g_battle_count - 1));
+    return (uint8_t)g;
+}
+
+static int l_battle(lua_State *l) {
+    s_queued_battle = group_arg(l);
     return 0;
 }
 
 static int l_message(lua_State *l) {
     const char *s = luaL_checkstring(l, 1);
-    if (s_msg_n < MAX_QUEUE) snprintf(s_queued_msg[s_msg_n++], MSG_LEN, "%s", s);
+    luaL_argcheck(l, strlen(s) < MSG_LEN, 1, "too long (at most 1000 characters)");
+    if (s_msg_n < MAX_QUEUE) {
+        snprintf(s_queued_msg[s_msg_n++], MSG_LEN, "%s", s);
+    } else {
+        static int told;
+        if (!told++) fprintf(stderr, "[mods] %s: game.message: %d are waiting already, the rest are left out\n", mod_label(), MAX_QUEUE);
+    }
     return 0;
 }
 
@@ -316,7 +379,11 @@ static int set_row(lua_State *l, int t) {
             const int f = md_field_find(t, k);
             if (f < 0) e = "no such field";
             else if (!lua_isinteger(l, -1)) e = "not a whole number";
-            else e = md_set(t, id, f, (long)lua_tointeger(l, -1));
+            else {
+                /* (long is 32 bits on Windows: nothing past it fits a field) */
+                const lua_Integer v = lua_tointeger(l, -1);
+                e = md_set(t, id, f, v < 0 || v > 0xffff ? -1 : (long)v);
+            }
         }
         if (e) return luaL_error(l, "%s: %s", k ? k : "?", e);
         lua_pop(l, 1);
@@ -344,14 +411,14 @@ static int msg_arg(lua_State *l) {
 }
 static int l_text(lua_State *l) {
     static char t[8192];
-    md_text(msg_arg(l), t, sizeof(t));
+    md_message(msg_arg(l), t, sizeof(t));
     lua_pushstring(l, t);
     return 1;
 }
 static int l_set_text(lua_State *l) {
     check_loading(l);
     const int id = msg_arg(l);
-    const char *e = md_set_text(id, luaL_checkstring(l, 2));
+    const char *e = md_set_message(id, luaL_checkstring(l, 2));
     if (e) return luaL_error(l, "%s", e);
     return 0;
 }
@@ -384,10 +451,11 @@ static int l_set_tile(lua_State *l) {
     luaL_checktype(l, 3, LUA_TTABLE);
     uint8_t px[64];
     for (int i = 0; i < 64; i++) {
+        int is_int = 0;
         lua_rawgeti(l, 3, i + 1);
-        const lua_Integer v = lua_tointeger(l, -1);
+        const lua_Integer v = lua_tointegerx(l, -1, &is_int);
         lua_pop(l, 1);
-        if (v < 0 || v > 3) return luaL_error(l, "pixel %d: 0-3", i + 1);
+        if (!is_int || v < 0 || v > 3) return luaL_error(l, "pixel %d: 0-3", i + 1);
         px[i] = (uint8_t)v;
     }
     md_set_tile(b, n, px);
@@ -454,120 +522,200 @@ static int l_sprite(lua_State *l) {
 }
 
 /* game.enemy_sprite(group, scale): the group's first enemy as the battle
- * draws it (enemy_art.c), scaled by 1 (default) or 0.5. */
+ * draws it (enemy_art.c), scaled by 1 (default) or 0.5. Each is made once
+ * (asked for again, it's the same one), or a long game would run out of
+ * sprites; not while the mods load, as one may still change the art. */
 static int l_enemy_sprite(lua_State *l) {
-    const lua_Integer g = luaL_checkinteger(l, 1);
-    luaL_argcheck(l, g > 0 && g < 256, 1, "enemy group 1-255");
-    const double scale = luaL_optnumber(l, 2, 1.0);
-    if (s_sprite_n >= MAX_SPRITES) return luaL_error(l, "too many sprites (%d)", MAX_SPRITES);
-    static uint32_t art[ENEMY_ART_MAX * ENEMY_ART_MAX];
-    int w, h;
-    if (!enemy_art_for_group((uint8_t)g, art, &w, &h)) { lua_pushnil(l); return 1; }
-    const int half = scale < 0.75, ow = half ? (w + 1) / 2 : w, oh = half ? (h + 1) / 2 : h;
-    Sprite *sp = &s_sprites[s_sprite_n];
-    sp->px = malloc((size_t)ow * oh * 4);
-    if (!sp->px) return luaL_error(l, "out of memory");
-    for (int y = 0; y < oh; y++)
-        for (int x = 0; x < ow; x++) sp->px[y * ow + x] = art[(half ? y * 2 : y) * ENEMY_ART_MAX + (half ? x * 2 : x)];
-    sp->w = sp->fw = ow;
-    sp->h = sp->fh = oh;
-    sp->frames = 1;
-    lua_createtable(l, 0, 3);
-    lua_pushinteger(l, s_sprite_n);
+    static int made[2][256]; /* [half][group]: its sprite + 1 */
+    const uint8_t g = group_arg(l);
+    const int half = luaL_optnumber(l, 2, 1.0) < 0.75;
+    int id = made[half][g] - 1;
+    if (id < 0) {
+        static uint32_t art[ENEMY_ART_MAX * ENEMY_ART_MAX];
+        int w, h;
+        if (!enemy_art_for_group(g, art, &w, &h)) { lua_pushnil(l); return 1; }
+        if (s_sprite_n >= MAX_SPRITES) return luaL_error(l, "too many sprites (%d)", MAX_SPRITES);
+        const int ow = half ? (w + 1) / 2 : w, oh = half ? (h + 1) / 2 : h;
+        Sprite *sp = &s_sprites[s_sprite_n];
+        sp->px = malloc((size_t)ow * oh * 4);
+        if (!sp->px) return luaL_error(l, "out of memory");
+        for (int y = 0; y < oh; y++)
+            for (int x = 0; x < ow; x++) sp->px[y * ow + x] = art[(half ? y * 2 : y) * ENEMY_ART_MAX + (half ? x * 2 : x)];
+        sp->w = sp->fw = ow;
+        sp->h = sp->fh = oh;
+        sp->frames = 1;
+        id = s_sprite_n++;
+        if (!s_loading) made[half][g] = id + 1;
+    }
+    lua_createtable(l, 0, 4);
+    lua_pushinteger(l, id);
     lua_setfield(l, -2, "id");
     lua_pushinteger(l, 1);
     lua_setfield(l, -2, "frames");
-    lua_pushinteger(l, ow);
+    lua_pushinteger(l, s_sprites[id].w);
     lua_setfield(l, -2, "width");
-    lua_pushinteger(l, oh);
+    lua_pushinteger(l, s_sprites[id].h);
     lua_setfield(l, -2, "height");
-    s_sprite_n++;
     return 1;
 }
 
 /* ---- Actors ------------------------------------------------------------ */
 /* An actor is a Lua table in the registry list "pp_actors" with fields
  * x, y (world pixels, the point under its feet), sprite, frame, flip,
- * visible, area and mod, plus anything the script adds. */
+ * visible, area and removed, plus anything the script adds: it may have a
+ * metatable too. The game's own mark on it (removed) is read and written
+ * without that, and whose it is ("pp_owners") isn't in it. */
+
+/* A field of the table at t as it is in it, pushed. Returns its type. */
+static int own_field(lua_State *l, int t, const char *k) {
+    t = lua_absindex(l, t);
+    lua_pushstring(l, k);
+    return lua_rawget(l, t);
+}
+/* Sets it to the value on top (popped). */
+static void set_own(lua_State *l, int t, const char *k) {
+    t = lua_absindex(l, t);
+    lua_pushstring(l, k);
+    lua_insert(l, -2);
+    lua_rawset(l, t);
+}
+static int own_bool(lua_State *l, int t, const char *k) {
+    own_field(l, t, k);
+    const int v = lua_toboolean(l, -1);
+    lua_pop(l, 1);
+    return v;
+}
+
+/* The mod whose the actor at t is. */
+static int owner_of(lua_State *l, int t) {
+    t = lua_absindex(l, t);
+    lua_getfield(l, LUA_REGISTRYINDEX, "pp_owners");
+    lua_pushvalue(l, t);
+    const int m = lua_rawget(l, -2) == LUA_TNUMBER ? (int)lua_tointeger(l, -1) : -1;
+    lua_pop(l, 2);
+    return m;
+}
+
+static int l_index(lua_State *l) {
+    lua_gettable(l, 1);
+    return 1;
+}
+/* A field as the script would read it, pushed: the actor's own, or what
+ * its metatable gives. An __index that fails (a table strict about the
+ * names it knows) is a field that isn't set: the game reads these outside
+ * any call of the script's, where an error would end it. (s_cur_mod is the
+ * actor's, for what an __index function calls.) */
+static int actor_field(lua_State *l, int t, const char *k) {
+    t = lua_absindex(l, t);
+    const int type = own_field(l, t, k);
+    if (type != LUA_TNIL || luaL_getmetafield(l, t, "__index") == LUA_TNIL) return type;
+    lua_pop(l, 2);
+    lua_pushcfunction(l, l_index);
+    lua_pushvalue(l, t);
+    lua_pushstring(l, k);
+    if (guarded(l, 2, 1) != LUA_OK) {
+        static char told[MAX_MODS + 1];
+        if (!told[s_cur_mod + 1]++) fprintf(stderr, "[mods] %s: an actor's \"%s\", taken as not set: %s\n", mod_label(), k, error_text(l));
+        lua_pop(l, 1);
+        lua_pushnil(l);
+    }
+    return lua_type(l, -1);
+}
 
 static int l_actor_remove(lua_State *l) {
     luaL_checktype(l, 1, LUA_TTABLE);
     lua_pushboolean(l, 1);
-    lua_setfield(l, 1, "removed");
+    set_own(l, 1, "removed");
     return 0;
 }
 
+/* Puts an actor on the map: a new one, or one taken off before. */
 static int l_spawn(lua_State *l) {
     luaL_checktype(l, 1, LUA_TTABLE);
-    lua_pushvalue(l, 1);
-    if (lua_getfield(l, -1, "area") == LUA_TNIL) {
+    lua_settop(l, 1);
+    if (actor_field(l, 1, "area") == LUA_TNIL) {
         lua_pushinteger(l, g_ram[RAM_map_area]);
-        lua_setfield(l, -3, "area");
+        set_own(l, 1, "area");
     }
-    lua_pop(l, 1);
-    if (lua_getfield(l, -1, "frame") == LUA_TNIL) {
+    if (actor_field(l, 1, "frame") == LUA_TNIL) {
         lua_pushinteger(l, 1);
-        lua_setfield(l, -3, "frame");
+        set_own(l, 1, "frame");
     }
-    lua_pop(l, 1);
-    if (lua_getfield(l, -1, "visible") == LUA_TNIL) {
+    if (actor_field(l, 1, "visible") == LUA_TNIL) {
         lua_pushboolean(l, 1);
-        lua_setfield(l, -3, "visible");
+        set_own(l, 1, "visible");
     }
-    lua_pop(l, 1);
+    lua_getfield(l, LUA_REGISTRYINDEX, "pp_owners");
+    lua_pushvalue(l, 1);
     lua_pushinteger(l, s_cur_mod);
-    lua_setfield(l, -2, "mod");
-    lua_pushcfunction(l, l_actor_remove);
-    lua_setfield(l, -2, "remove");
-    lua_getfield(l, LUA_REGISTRYINDEX, "pp_actors");
-    lua_pushvalue(l, -2);
-    lua_seti(l, -2, luaL_len(l, -2) + 1);
+    lua_rawset(l, -3);
     lua_pop(l, 1);
+    lua_pushcfunction(l, l_actor_remove);
+    set_own(l, 1, "remove");
+    lua_pushnil(l);
+    set_own(l, 1, "removed");
+    /* Not twice in the list (one just taken off is in it until the next
+     * step). */
+    lua_getfield(l, LUA_REGISTRYINDEX, "pp_actors");
+    const lua_Integer n = luaL_len(l, -1);
+    int listed = 0;
+    for (lua_Integer i = 1; i <= n && !listed; i++) {
+        lua_rawgeti(l, -1, i);
+        listed = lua_rawequal(l, -1, 1);
+        lua_pop(l, 1);
+    }
+    if (!listed) {
+        lua_pushvalue(l, 1);
+        lua_rawseti(l, -2, n + 1);
+    }
+    lua_settop(l, 1);
     return 1;
 }
 
-/* Drops removed actors from the list. */
+/* Drops removed actors from the list. Only between steps: scripting_draw
+ * and touches go through it, and scripts may run on the way. */
 static void sweep_actors(void) {
     lua_getfield(L, LUA_REGISTRYINDEX, "pp_actors");
     const lua_Integer n = luaL_len(L, -1);
     lua_Integer w = 1;
     for (lua_Integer i = 1; i <= n; i++) {
-        lua_geti(L, -1, i);
-        lua_getfield(L, -1, "removed");
-        const int gone = lua_toboolean(L, -1);
-        lua_pop(L, 1);
-        if (gone) { lua_pop(L, 1); continue; }
-        lua_seti(L, -2, w++);
+        lua_rawgeti(L, -1, i);
+        if (own_bool(L, -1, "removed")) lua_pop(L, 1);
+        else lua_rawseti(L, -2, w++);
     }
     for (lua_Integer i = w; i <= n; i++) {
         lua_pushnil(L);
-        lua_seti(L, -2, i);
+        lua_rawseti(L, -2, i);
     }
     lua_pop(L, 1);
 }
 
 static int l_actors(lua_State *l) {
-    sweep_actors();
     lua_newtable(l);
     lua_getfield(l, LUA_REGISTRYINDEX, "pp_actors");
     const lua_Integer n = luaL_len(l, -1);
+    lua_Integer w = 1;
     for (lua_Integer i = 1; i <= n; i++) {
-        lua_geti(l, -1, i);
-        lua_seti(l, -3, i);
+        lua_rawgeti(l, -1, i);
+        if (own_bool(l, -1, "removed")) lua_pop(l, 1);
+        else lua_rawseti(l, -3, w++);
     }
     lua_pop(l, 1);
     return 1;
 }
 
 static double num_field(int t, const char *k, double def) {
-    lua_getfield(L, t, k);
+    actor_field(L, t, k);
     const double v = lua_isnumber(L, -1) ? lua_tonumber(L, -1) : def;
     lua_pop(L, 1);
     return v;
 }
 
+/* A number as an int; far off (or not a number at all): -1000000. */
+static int to_int(double v) { return v > -1e6 && v < 1e6 ? (int)floor(v) : -1000000; }
+
 static int bool_field(int t, const char *k) {
-    lua_getfield(L, t, k);
+    actor_field(L, t, k);
     const int v = lua_toboolean(L, -1);
     lua_pop(L, 1);
     return v;
@@ -575,8 +723,8 @@ static int bool_field(int t, const char *k) {
 
 static int sprite_field(int t) {
     int id = -1;
-    if (lua_getfield(L, t, "sprite") == LUA_TTABLE) {
-        lua_getfield(L, -1, "id");
+    if (actor_field(L, t, "sprite") == LUA_TTABLE) {
+        actor_field(L, -1, "id"); /* (a table around a sprite will do) */
         if (lua_isinteger(L, -1)) id = (int)lua_tointeger(L, -1);
         lua_pop(L, 1);
     }
@@ -609,26 +757,37 @@ static void blit(const Sprite *sp, int frame, int flip, int x0, int y0) {
     }
 }
 
+/* The map can't be seen: a battle's flash, or all of its colours (and the
+ * text's) are one: faded out, or PSI Teleport's plain screen. */
+static int blank_screen(void) {
+    if (g_swirl_progress == 0x7fff) return 1;
+    for (int i = 1; i < 14; i++)
+        if (g_hw.palette[i] != g_hw.palette[0]) return 0;
+    return 1;
+}
+
 void scripting_draw(int off, uint16_t cx, uint16_t cy) {
-    if (!L || !s_field) return;
+    if (!L || !s_field || blank_screen()) return;
     lua_getfield(L, LUA_REGISTRYINDEX, "pp_actors");
     const int t = lua_gettop(L);
     const lua_Integer n = luaL_len(L, t);
     const int area = g_ram[RAM_map_area];
     for (lua_Integer i = 1; i <= n; i++) {
-        lua_geti(L, t, i);
+        lua_rawgeti(L, t, i);
         const int a = lua_gettop(L);
-        if (!bool_field(a, "removed") && bool_field(a, "visible") && (int)num_field(a, "area", -1) == area) {
+        s_cur_mod = owner_of(L, a);
+        if (!own_bool(L, a, "removed") && bool_field(a, "visible") && to_int(num_field(a, "area", -1)) == area) {
             const int id = sprite_field(a);
             if (id >= 0) {
                 const Sprite *sp = &s_sprites[id];
                 /* An actor's (x, y) is its feet point, the frame centred on
                  * it; the camera (field_camera) is the screen's corner. */
                 const double x = num_field(a, "x", 0), y = num_field(a, "y", 0);
-                const int sx = off + (int)floor(x - cx / 4.0), sy = (int)floor(y - cy / 4.0);
-                blit(sp, (int)num_field(a, "frame", 1) - 1, bool_field(a, "flip"), sx - sp->fw / 2, sy - sp->fh);
+                const int sx = off + to_int(x - cx / 4.0), sy = to_int(y - cy / 4.0);
+                blit(sp, to_int(num_field(a, "frame", 1)) - 1, bool_field(a, "flip"), sx - sp->fw / 2, sy - sp->fh);
             }
         }
+        s_cur_mod = -1;
         lua_settop(L, t);
     }
     lua_pop(L, 1);
@@ -654,8 +813,32 @@ static void register_api(void) {
 
 int scripting_active(void) { return s_mod_n > 0; }
 
-void scripting_load(const char *mod_name, const char *dir, const char *script_path) {
-    if (s_mod_n >= MAX_MODS) return;
+/* luaL_loadfilex, for a UTF-8 path (its fopen isn't, on Windows): text
+ * only; a UTF-8 mark at the start and a first line of # are skipped. */
+static int load_script(const char *path) {
+    size_t n = 0;
+    char *text = SDL_LoadFile(path, &n);
+    if (!text) { lua_pushfstring(L, "cannot open %s", path); return LUA_ERRFILE; }
+    size_t at = n >= 3 && !memcmp(text, "\xef\xbb\xbf", 3) ? 3 : 0;
+    if (text[at] == '#') while (at < n && text[at] != '\n') at++;
+    char name[2048 + 8];
+    snprintf(name, sizeof(name), "@%s", path);
+    const int r = luaL_loadbufferx(L, text + at, n - at, name, "t");
+    SDL_free(text);
+    return r;
+}
+
+/* The error in s_error as Settings has room for it: from the script's own
+ * name on ("main.lua:3: ..."), without the folders before it. */
+static const char *short_error(const char *script_path) {
+    const char *f = script_path + strlen(script_path);
+    while (f > script_path && f[-1] != '/' && f[-1] != '\\') f--;
+    const char *e = strstr(s_error, f);
+    return e && e[strlen(f)] == ':' ? e : s_error;
+}
+
+const char *scripting_load(const char *mod_name, const char *dir, const char *script_path) {
+    if (s_mod_n >= MAX_MODS) return "Too many scripts";
     if (!L) {
         open_sandbox();
         register_api();
@@ -664,11 +847,12 @@ void scripting_load(const char *mod_name, const char *dir, const char *script_pa
     snprintf(s_mod_name[m], sizeof(s_mod_name[m]), "%s", mod_name);
     snprintf(s_mod_dir[m], sizeof(s_mod_dir[m]), "%s", dir);
     s_cur_mod = m;
-    if (luaL_loadfilex(L, script_path, "t") != LUA_OK) {
-        fprintf(stderr, "[mods] %s: %s\n", mod_name, lua_tostring(L, -1));
+    if (load_script(script_path) != LUA_OK) {
+        snprintf(s_error, sizeof(s_error), "%s", error_text(L));
+        fprintf(stderr, "[mods] %s: %s\n", mod_name, error_text(L));
         lua_pop(L, 1);
         s_cur_mod = -1;
-        return;
+        return short_error(script_path);
     }
     /* Its own globals, falling back to the shared ones. */
     lua_newtable(L);
@@ -678,9 +862,11 @@ void scripting_load(const char *mod_name, const char *dir, const char *script_pa
     lua_setmetatable(L, -2);
     lua_setupvalue(L, -2, 1);
     s_loading = 1;
-    if (pcall(0, 0)) fprintf(stderr, "[mods] %s: script loaded\n", mod_name);
+    const int ok = pcall(0, 0);
+    if (ok) fprintf(stderr, "[mods] %s: script loaded\n", mod_name);
     s_loading = 0;
     s_cur_mod = -1;
+    return ok ? NULL : short_error(script_path);
 }
 
 /* ---- Hooks ----------------------------------------------------------- */
@@ -703,6 +889,8 @@ void scripting_frame(void) {
     fire0("frame");
 }
 
+void scripting_leave_area(void) { s_field = 0; }
+
 void scripting_area(void) {
     s_field = 1;
     if (!L) return;
@@ -713,7 +901,8 @@ void scripting_area(void) {
 void scripting_pause(void) { s_live = 0; }
 
 /* Touches: an actor of this area whose feet are within 12 pixels of the
- * party's. */
+ * party's, given to its own mod's handlers. (Theirs may take actors off:
+ * they stay in the list, marked, until sweep_actors.) */
 static void touches(void) {
     const double px = party_x(), py = party_y();
     const int area = g_ram[RAM_map_area];
@@ -721,24 +910,26 @@ static void touches(void) {
     const int t = lua_gettop(L);
     const lua_Integer n = luaL_len(L, t);
     for (lua_Integer i = 1; i <= n; i++) {
-        lua_geti(L, t, i);
-        const int a = lua_gettop(L);
-        if (!bool_field(a, "removed") && (int)num_field(a, "area", -1) == area &&
+        lua_rawgeti(L, t, i);
+        const int a = lua_gettop(L), mod = owner_of(L, a);
+        s_cur_mod = mod;
+        if (!own_bool(L, a, "removed") && to_int(num_field(a, "area", -1)) == area &&
             fabs(num_field(a, "x", -1e9) - px) < 12 && fabs(num_field(a, "y", -1e9) - py) < 12 && push_handlers("touch")) {
             const int h = lua_gettop(L);
             const lua_Integer hn = luaL_len(L, h);
             for (lua_Integer k = 1; k <= hn; k++) {
                 lua_geti(L, h, k);
                 lua_getfield(L, -1, "mod");
-                s_cur_mod = (int)lua_tointeger(L, -1);
+                const lua_Integer of = lua_tointeger(L, -1);
                 lua_pop(L, 1);
+                if (of != mod) { lua_pop(L, 1); continue; }
                 lua_getfield(L, -1, "fn");
                 lua_remove(L, -2);
                 lua_pushvalue(L, a);
                 pcall(1, 0);
-                s_cur_mod = -1;
             }
         }
+        s_cur_mod = -1;
         lua_settop(L, t);
     }
     lua_pop(L, 1);
@@ -762,13 +953,26 @@ void scripting_step(int free_walk) {
     s_live = !g_ram[RAM_enemy_group];
 }
 
+/* A handler's number, rounded down and at most max: scripts work these out
+ * (exp * 1.5), so a fraction is fine. -1 when it isn't one, or is
+ * negative. */
+static long number_result(int idx, long max) {
+    if (lua_type(L, idx) != LUA_TNUMBER) return -1;
+    const double v = floor(lua_tonumber(L, idx));
+    return v >= 0 ? v < max ? (long)v : max : -1; /* (NaN is neither) */
+}
+
 /* Encounter: handlers get the group; false cancels, a number replaces it. */
 static int take_encounter(void *ud) {
     Enc *e = ud;
     if (lua_isboolean(L, -1) && !lua_toboolean(L, -1)) { e->group = 0; return 1; }
-    if (lua_isinteger(L, -1)) {
-        const lua_Integer g = lua_tointeger(L, -1);
-        e->group = g > 0 && g < 256 ? (int)g : 0;
+    if (lua_type(L, -1) == LUA_TNUMBER) {
+        const long g = number_result(-1, 0xffff);
+        if (g && !is_group(g)) {
+            fprintf(stderr, "[mods] %s: encounter: there's no enemy group %s (1-%d)\n", mod_label(), lua_tostring(L, -1), g_battle_count - 1);
+            return 0;
+        }
+        e->group = (int)g;
         return e->group == 0;
     }
     return 0;
@@ -781,8 +985,9 @@ uint8_t scripting_encounter(uint8_t group) {
     return (uint8_t)e.group;
 }
 
+/* (Actors stay on the map until the battle covers it.) */
 void scripting_battle_start(uint8_t group) {
-    s_live = s_field = 0;
+    s_live = 0;
     if (!L) return;
     Enc e = { group };
     fire("battle_start", 1, push_group, 0, NULL, &e);
@@ -795,6 +1000,7 @@ static void push_end(void *ud) {
 }
 
 void scripting_battle_end(uint8_t group, int lost) {
+    if (lost) s_field = 0; /* another area next (field_loop.c's lost_to_area) */
     if (!L) return;
     End e = { group, lost };
     fire("battle_end", 2, push_end, 0, NULL, &e);
@@ -810,8 +1016,9 @@ static void push_kill(void *ud) {
 static int take_kill(void *ud) {
     Kill *k = ud;
     /* Results: exp, money (either may be nil to keep it). */
-    if (lua_isinteger(L, -2) && lua_tointeger(L, -2) >= 0) k->exp = (unsigned)lua_tointeger(L, -2);
-    if (lua_isinteger(L, -1) && lua_tointeger(L, -1) >= 0) k->money = (unsigned)lua_tointeger(L, -1);
+    const long exp = number_result(-2, 0xffffff), money = number_result(-1, 0xffff);
+    if (exp >= 0) k->exp = (unsigned)exp;
+    if (money >= 0) k->money = (unsigned)money;
     return 0;
 }
 

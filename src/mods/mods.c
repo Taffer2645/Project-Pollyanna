@@ -4,6 +4,7 @@
 #include "mods/moddata.h"
 #include "audio/music_files.h"
 #include "platform/config.h"
+#include "platform/files.h"
 #include "rom/rom.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -32,7 +33,7 @@ int mod_on(int id) { return id >= 0 && id < MOD_COUNT && s_on[id]; }
 int mods_active(void) { return s_applied > 0; }
 
 static uint8_t *read_file(const char *path, size_t *n) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen_utf8(path, "rb");
     if (!f) return NULL;
     fseek(f, 0, SEEK_END);
     const long sz = ftell(f);
@@ -189,15 +190,19 @@ static char *trim_ws(char *s) {
     return s;
 }
 
-/* mod.ini: name, author, description, patch (a file in the folder). */
+/* mod.ini: name, author, description, patch and script (files in the
+ * folder). A ; after a space starts a comment. */
 static void read_mod_ini(const char *path, UserMod *m, char *patch, size_t patch_len) {
-    FILE *f = fopen(path, "r");
-    if (!f) return;
-    char line[512];
-    while (fgets(line, sizeof(line), f)) {
+    char *buf = load_text_file(path);
+    if (!buf) return;
+    for (char *line = buf, *next; line && *line; line = next) {
+        next = strchr(line, '\n');
+        if (next) *next++ = 0;
         char *eq = strchr(line, '=');
         if (!eq || line[0] == '#' || line[0] == ';' || line[0] == '[') continue;
         *eq = 0;
+        for (char *c = eq + 1; *c; c++)
+            if (*c == ';' && (c == eq + 1 || c[-1] == ' ' || c[-1] == '\t')) { *c = 0; break; }
         const char *k = trim_ws(line), *v = trim_ws(eq + 1);
         if (!SDL_strcasecmp(k, "name") && *v) snprintf(m->name, sizeof(m->name), "%s", v);
         else if (!SDL_strcasecmp(k, "author")) snprintf(m->author, sizeof(m->author), "%s", v);
@@ -205,7 +210,7 @@ static void read_mod_ini(const char *path, UserMod *m, char *patch, size_t patch
         else if (!SDL_strcasecmp(k, "patch") && *v) snprintf(patch, patch_len, "%s", v);
         else if (!SDL_strcasecmp(k, "script") && *v) snprintf(m->script, sizeof(m->script), "%s", v);
     }
-    fclose(f);
+    SDL_free(buf);
 }
 
 typedef struct { UserMod *found; int n; } Scan;
@@ -246,19 +251,35 @@ static SDL_EnumerationResult SDLCALL scan_entry(void *ud, const char *dir, const
             snprintf(patch, sizeof(patch), "%s", fp.name);
         }
         /* A script: mod.ini's, or main.lua. */
+        int no_script = 0;
         char script[2048 + 8];
         const int sn = snprintf(script, sizeof(script), "%s/%s", path, m.script[0] ? m.script : "main.lua");
         SDL_PathInfo si;
         /* (A path too long to keep is taken as no script.) */
         if (sn > 0 && sn < (int)sizeof(m.script) && SDL_GetPathInfo(script, &si) && si.type == SDL_PATHTYPE_FILE)
             memcpy(m.script, script, (size_t)sn + 1);
-        else m.script[0] = 0;
+        else no_script = m.script[0] != 0;
+        const int main_lua = !SDL_strcasecmp(m.script, "main.lua");
+        if (no_script) {
+            m.script[0] = 0;
+            /* (Named Main.lua, say, where file names tell case apart.) */
+            const int mn = snprintf(script, sizeof(script), "%s/main.lua", path);
+            if (main_lua && mn > 0 && mn < (int)sizeof(m.script) && SDL_GetPathInfo(script, &si) && si.type == SDL_PATHTYPE_FILE) {
+                memcpy(m.script, script, (size_t)mn + 1);
+                no_script = 0;
+            }
+        }
         m.data = moddata_present(path);
         char music[1100];
         snprintf(music, sizeof(music), "%s/music", path);
         SDL_PathInfo mi;
         m.music = SDL_GetPathInfo(music, &mi) && mi.type == SDL_PATHTYPE_DIRECTORY;
-        if (!patch[0] && !m.script[0] && !m.data && !m.music) return SDL_ENUM_CONTINUE; /* not a mod */
+        const int other = patch[0] || m.data || m.music;
+        /* (mod.ini may name main.lua in a mod that has none, as the
+         * guide's does, when there is something else to it.) */
+        m.no_main = no_script && main_lua && other;
+        if (no_script && !m.no_main) snprintf(m.problem, sizeof(m.problem), "Can't find the script mod.ini names");
+        if (!other && !m.script[0] && !m.problem[0]) return SDL_ENUM_CONTINUE; /* not a mod */
         if (patch[0]) snprintf(m.patch, sizeof(m.patch), "%s/%s", path, patch);
         if (patch[0]) mark_restored(&m);
         snprintf(m.dir, sizeof(m.dir), "%s", path);
@@ -323,9 +344,9 @@ static void scan_user_mods(void) {
     }
 }
 
-/* One mod onto the image: applied to a copy of the clean ROM, and the
- * bytes it changed copied over (the header is left alone). */
-static const char *apply_user(const UserMod *m, const uint8_t *clean, size_t size) {
+/* One mod's patch: applied to a copy of the clean ROM, and the bytes it
+ * changed copied to `to`, and `to2` if given (the header is left alone). */
+static const char *apply_patch(const UserMod *m, const uint8_t *clean, uint8_t *to, uint8_t *to2, size_t size) {
     size_t psz = 0;
     uint8_t *patch = read_file(m->patch, &psz);
     if (!patch) return "Can't read the patch";
@@ -349,12 +370,35 @@ static const char *apply_user(const UserMod *m, const uint8_t *clean, size_t siz
     }
     if (!err)
         for (size_t k = 16; k < size; k++)
-            if (out[k] != base[k]) g_rom.file[k] = out[k];
+            if (out[k] != base[k]) {
+                to[k] = out[k];
+                if (to2) to2[k] = out[k];
+            }
     free(out);
     free(base);
     free(patch);
     return err;
 }
+
+/* A mod's patch and data files, all of them or none: a mistake in one
+ * leaves the game as it was. (MOTHER Restored's patch is in already.) */
+static const char *apply_user(const UserMod *m, const uint8_t *orig, const uint8_t *clean, uint8_t *bare, size_t size) {
+    uint8_t *keep = malloc(size * 2);
+    if (!keep) return "Out of memory";
+    memcpy(keep, g_rom.file, size);
+    memcpy(keep + size, bare, size);
+    const char *err = m->patch[0] && !m->restored ? apply_patch(m, clean, g_rom.file, bare, size) : NULL;
+    if (!err && m->data) err = moddata_apply(m->dir, orig);
+    if (err) {
+        memcpy(g_rom.file, keep, size);
+        memcpy(bare, keep + size, size);
+    }
+    free(keep);
+    return err;
+}
+
+/* On, or MOTHER Restored turned on for this run (M1_MODS). */
+static int mod_is_on(const UserMod *m, int forced) { return m->on || (m->restored && forced); }
 
 const char *mods_apply(void) {
     static char msg[512];
@@ -362,60 +406,58 @@ const char *mods_apply(void) {
     for (int i = 0; i < s_user_n; i++) s_user[i].started_on = s_user[i].on;
     /* Debug: M1_MODS (any 1) turns MOTHER Restored on for this run. */
     const char *force = getenv("M1_MODS");
+    const int forced = force && strchr(force, '1');
     /* The ROM before any mod: data files change what differs from it. */
     uint8_t *orig = malloc(g_rom.file_size);
     if (orig) memcpy(orig, g_rom.file, g_rom.file_size);
-    moddata_begin(orig);
     /* MOTHER Restored first (one copy): the other mods go over it. */
     for (int i = 0; i < s_user_n; i++) {
         UserMod *m = &s_user[i];
-        if (!m->restored || !(m->on || (force && strchr(force, '1')))) continue;
-        if (!s_on[MOD_RESTORED_FIXES]) m->problem = apply_restored(m);
-        else m->problem = "Another copy is on";
+        if (!m->restored || m->problem[0] || !mod_is_on(m, forced)) continue;
+        const char *e = s_on[MOD_RESTORED_FIXES] ? "Another copy is on" : apply_restored(m);
+        if (e) snprintf(m->problem, sizeof(m->problem), "%s", e);
     }
     uint8_t *clean = malloc(g_rom.file_size);
     if (clean) memcpy(clean, g_rom.file, g_rom.file_size);
-    int applied = 0, failed = 0;
+    /* For moddata.c: the image as the patches alone leave it so far, and
+     * as they all will. */
+    uint8_t *bare = malloc(g_rom.file_size), *patched = malloc(g_rom.file_size);
+    if (bare) memcpy(bare, g_rom.file, g_rom.file_size);
+    if (patched) memcpy(patched, g_rom.file, g_rom.file_size);
+    for (int i = 0; i < s_user_n; i++)
+        if (s_user[i].on && !s_user[i].problem[0] && !s_user[i].restored && s_user[i].patch[0] && clean && patched)
+            apply_patch(&s_user[i], clean, patched, NULL, g_rom.file_size);
+    moddata_begin(orig, bare, patched);
+    s_applied = s_on[MOD_RESTORED_FIXES] != 0;
     for (int i = 0; i < s_user_n; i++) {
         UserMod *m = &s_user[i];
-        if (m->restored) {
-            if (m->problem) failed++;
-            else if (s_on[MOD_RESTORED_FIXES] && m->on) applied++;
-        } else if (m->on && !m->patch[0] && !m->data && m->music) {
-            applied++; /* music only: below */
-        } else if (m->on && (m->patch[0] || m->data) && clean && orig) {
-            if (m->patch[0]) m->problem = apply_user(m, clean, g_rom.file_size);
-            /* All of a mod's data files or none: a mistake in one leaves
-             * the game as it was. */
-            if (!m->problem && m->data) {
-                uint8_t *keep = malloc(g_rom.file_size);
-                if (!keep) m->problem = "Out of memory";
-                else {
-                    memcpy(keep, g_rom.file, g_rom.file_size);
-                    m->problem = moddata_apply(m->dir, orig);
-                    if (m->problem) memcpy(g_rom.file, keep, g_rom.file_size);
-                    free(keep);
-                }
-            }
-            if (m->problem) failed++;
-            else applied++;
+        if (!mod_is_on(m, forced)) continue;
+        if (!m->problem[0] && ((m->patch[0] && !m->restored) || m->data)) {
+            const char *e = orig && clean && bare ? apply_user(m, orig, clean, bare, g_rom.file_size) : "Out of memory";
+            if (e) snprintf(m->problem, sizeof(m->problem), "%s", e);
         }
-        if (m->problem) fprintf(stderr, "[mods] %s: %s\n", m->name, m->problem);
+        if (m->problem[0]) fprintf(stderr, "[mods] %s: %s\n", m->name, m->problem);
+        else s_applied++; /* (its music and script: below) */
+        if (m->no_main) fprintf(stderr, "[mods] %s: there is no main.lua, so no script\n", m->name);
     }
     free(clean);
     /* Music files, in load order (a later mod's song wins). */
     music_files_clear();
     for (int i = 0; i < s_user_n; i++)
-        if (s_user[i].on && !s_user[i].problem && s_user[i].music) music_files_scan(s_user[i].dir);
-    /* Scripts, once every patch is in. */
+        if (mod_is_on(&s_user[i], forced) && !s_user[i].problem[0] && s_user[i].music) music_files_scan(s_user[i].dir);
+    /* Scripts, once every patch is in (not one of a mod that isn't). */
     for (int i = 0; i < s_user_n; i++)
-        if (s_user[i].on && s_user[i].script[0]) {
-            scripting_load(s_user[i].name, s_user[i].dir, s_user[i].script);
-            applied++;
+        if (mod_is_on(&s_user[i], forced) && !s_user[i].problem[0] && s_user[i].script[0]) {
+            const char *e = scripting_load(s_user[i].name, s_user[i].dir, s_user[i].script);
+            if (e) snprintf(s_user[i].problem, sizeof(s_user[i].problem), "%s", e);
         }
     moddata_end();
+    free(patched);
+    free(bare);
     free(orig);
-    s_applied = applied + (s_on[MOD_RESTORED_FIXES] != 0);
+    int applied = 0, failed = 0;
+    for (int i = 0; i < s_user_n; i++)
+        if (mod_is_on(&s_user[i], forced)) *(s_user[i].problem[0] ? &failed : &applied) += 1;
     if (!s_user_n) return NULL;
     snprintf(msg, sizeof(msg), "%d mod(s) found, %d applied, %d failed%s", s_user_n, applied, failed,
              s_on[MOD_RESTORED_FIXES] ? " (MOTHER Restored on)" : "");
@@ -464,11 +506,10 @@ int mods_make(const char *edited_rom, const char *name, int ips, char *msg, size
     snprintf(path, sizeof(path), "mods/%s/%s", folder, ips ? "patch.bps" : "patch.ips");
     SDL_RemovePath(path);
     snprintf(path, sizeof(path), "mods/%s/mod.ini", folder);
-    size_t isz = 0;
-    char *ini = SDL_LoadFile(path, &isz);
+    char *ini = load_text_file(path);
     FILE *f = NULL;
     if (ini) {
-        if ((f = fopen(path, "w")) != NULL) {
+        if ((f = fopen_utf8(path, "w")) != NULL) {
             for (char *line = ini, *next; line && *line; line = next) {
                 next = strchr(line, '\n');
                 if (next) *next++ = 0;
@@ -484,7 +525,7 @@ int mods_make(const char *edited_rom, const char *name, int ips, char *msg, size
             fclose(f);
         }
         SDL_free(ini);
-    } else if ((f = fopen(path, "w")) != NULL) {
+    } else if ((f = fopen_utf8(path, "w")) != NULL) {
         fprintf(f, "# Shown in Settings > Mods.\nname = %s\nauthor = \ndescription = \npatch = %s\n", name, file);
         fclose(f);
     }

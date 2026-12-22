@@ -100,7 +100,8 @@ Debug environment variables:
 - `M1_TOUCH=1` draws the touch controls on a desktop (with
   `M1_PRESENT_SHOT` to see them).
 - `M1_HEADLESS_SAVES=1` lets a headless run without `--save` write
-  pollyanna.srm when the game saves (autosave tests).
+  pollyanna.srm (next to the program) when the game saves (autosave
+  tests).
 - `M1_BATTLE=<hex group>` starts that battle on the first step
   (`tests/battle_fight.txt` fights it with A presses); `M1_NOENC=1` turns
   random battles off.

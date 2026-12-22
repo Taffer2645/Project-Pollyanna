@@ -100,8 +100,9 @@ you turn it on. The [settings guide](docs/SETTINGS.md) covers each one.
    gamepad with **Select** on the title and file select, and **Setup** in
    the game's command menu.
 
-Your save is kept in `pollyanna.srm`, the same format emulators use, so you
-can carry on from an existing save. Settings are kept in `pollyanna.ini`.
+Your save is kept next to the program in `pollyanna.srm`, the same format
+emulators use, so you can carry on from an existing save. Settings are kept
+in `pollyanna.ini`.
 
 <details>
 <summary>Supported ROMs</summary>

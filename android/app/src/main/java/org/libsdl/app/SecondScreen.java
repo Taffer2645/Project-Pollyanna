@@ -179,6 +179,14 @@ public class SecondScreen {
             view = new Picture(a);
         }
 
+        /* Android cancels a Presentation when its display's size or density
+         * changes (turned, another resolution), and a new one too while it
+         * remembers the old measures. This one stays: its window follows
+         * the display, and the picture is laid out from size(). refresh()
+         * takes it away with its display. */
+        @Override
+        public void cancel() {}
+
         @Override
         protected void onCreate(Bundle b) {
             super.onCreate(b);
@@ -225,18 +233,37 @@ public class SecondScreen {
             }
         }
 
+        /* The finger being followed: the first one down (-1: none); others
+         * are ignored until it lifts. */
+        private int finger = -1;
+
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            /* One finger: the first one down; the others are ignored. */
-            int what;
-            switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: what = 0; break;
-            case MotionEvent.ACTION_MOVE: what = 1; break;
+            final int action = e.getActionMasked(), changed = e.getActionIndex();
+            int what = 1, at;
+            switch (action) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (action == MotionEvent.ACTION_POINTER_DOWN && finger != -1) return true;
+                finger = e.getPointerId(changed);
+                what = 0;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL: what = 2; break;
-            default: return true;
+                if (e.getPointerId(changed) != finger) return true;
+                what = 2;
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                what = 2;
+                break;
+            default:
+                return true;
             }
-            nativeTouch(what, e.getX(0), e.getY(0));
+            at = finger == -1 ? -1 : e.findPointerIndex(finger);
+            if (what == 2) finger = -1;
+            if (at >= 0) nativeTouch(what, e.getX(at), e.getY(at));
             return true;
         }
     }

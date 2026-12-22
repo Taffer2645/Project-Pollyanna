@@ -1,4 +1,5 @@
 #include "platform/config.h"
+#include "platform/files.h"
 #include "gfx/render.h"
 #include "mods/mods.h"
 #include <SDL3/SDL.h>
@@ -133,7 +134,7 @@ static const char *const k_flavour_names[] = { "plain", "mint", "strawberry", "b
 static const char *const k_colour_names[] = { "off", "protanopia", "deuteranopia", "tritanopia" };
 
 int config_load(Config *c, const char *path) {
-    FILE *f = fopen(path, "r");
+    FILE *f = fopen_utf8(path, "r");
     if (!f) return 0;
     char line[700];
     while (fgets(line, sizeof(line), f)) {
@@ -240,6 +241,7 @@ int config_load(Config *c, const char *path) {
     }
     fclose(f);
     if (c->window_scale < 1) c->window_scale = 1;
+    if (c->window_scale > 6) c->window_scale = 6; /* (a huge one stopped the game from starting) */
     if (c->max_width < 256) c->max_width = 256;
     if (c->scanline_strength < 1) c->scanline_strength = 1;
     if (c->scanline_strength > 10) c->scanline_strength = 10;
@@ -260,7 +262,7 @@ int config_load(Config *c, const char *path) {
 
 int config_save(const Config *c, const char *path) {
     if (getenv("M1_INI")) return 1; /* settings for one run (main.c) */
-    FILE *f = fopen(path, "w");
+    FILE *f = fopen_utf8(path, "w");
     if (!f) return 0;
     fprintf(f, "# Mother 1 Port settings. Most can also be changed in the game's\n"
                "# Settings menu (Esc). Edit this file while the game is closed.\n\n"

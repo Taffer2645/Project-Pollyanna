@@ -9,6 +9,9 @@ void video_shutdown(void);
 SDL_Window *video_window(void);
 /* Recompute the internal framebuffer width from the window and settings. */
 void video_update_layout(void);
+/* A new window size takes effect here, before a game frame is run: the
+ * frame shown until then keeps the width it was drawn at. */
+void video_apply_resize(void);
 /* alpha: how far the display is between the last two game frames (0-1),
  * for smooth motion; ignored otherwise. */
 void video_present(float alpha);

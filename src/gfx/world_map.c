@@ -662,6 +662,8 @@ static void clamp_view(void) {
 enum { MAX_MAP_ROOMS = 12 };
 
 #ifndef WORLD_MAP_SECOND
+void world_map_reset(void) { s_open = 0; }
+
 int world_map_run(void) {
     build();
     if (s_img && (s_rooms > MAX_MAP_ROOMS || s_underground)) {

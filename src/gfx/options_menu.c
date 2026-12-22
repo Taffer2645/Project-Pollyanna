@@ -10,6 +10,7 @@
 #include "gfx/options_jp.h"
 #include "gfx/render.h"
 #include "platform/config.h"
+#include "platform/files.h"
 #include "platform/input.h"
 #include "platform/video.h"
 #include "rom/rom.h"
@@ -25,7 +26,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CONFIG_FILE "pollyanna.ini"
 
 int g_main_menu;
 
@@ -315,6 +315,12 @@ static int hint_lines(const char *t, char l1[96], char l2[96]) {
     snprintf(l2, 96, "%.*s", at[end] - at[from], t + at[from]);
     return 2;
 }
+int lang_hint_fits(const char *t) {
+    char l1[96], l2[96];
+    /* (All of it is there, but for the space it was broken at.) */
+    const int lines = hint_lines(t, l1, l2);
+    return strlen(l1) + strlen(l2) + (lines == 2 && t[strlen(l1)] == ' ') >= strlen(t);
+}
 static float step_volume(float v, int d) {
     int s = volume_step(v) + d;
     s = s < 0 ? 0 : s > 10 ? 10 : s;
@@ -468,13 +474,19 @@ void options_open_page(int page) {
 }
 
 int options_is_open(void) { return s_open; }
+/* The save just made couldn't be written: its note says so. */
+static uint32_t s_failed_at;
+void options_save_failed(void) {
+    if (s_open && s_save_result) s_save_result = 2;
+    else s_failed_at = REAL_FRAMES() ? REAL_FRAMES() : 1;
+}
 int options_take_quit(void) { const int q = s_quit; s_quit = 0; return q; }
 int options_take_title(void) { const int q = s_to_title; s_to_title = 0; return q; }
 int options_game_runs(void) { return s_open && s_direct; }
 
 static void close_menu(void) {
     s_open = 0;
-    config_save(&g_config, CONFIG_FILE);
+    config_save(&g_config, config_path());
 }
 
 /* The rows of a list page as shown: Scanline strength only with a
@@ -770,6 +782,7 @@ static const uint8_t k_glyphs[][8] = {
     { 0x00, 0x30, 0x18, 0x0c, 0x00, 0x00, 0x00, 0x00 }, /* backtick (the ` key) */
     { 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x30, 0x00 }, /* '.' (MOTHER's font has none) */
     { 0x00, 0x30, 0x30, 0x00, 0x00, 0x30, 0x30, 0x00 }, /* ':' (the same) */
+    { 0x62, 0x66, 0x0c, 0x18, 0x30, 0x66, 0x46, 0x00 }, /* '%' (neither game's font has one) */
 };
 
 static void draw_glyph(int x, int y, const uint8_t *rows) {
@@ -834,22 +847,7 @@ static int jp_char(char ch, uint8_t *bank, uint8_t *tile) {
 
 /* MOTHER (Japan): the Japanese for an English Settings string, else the
  * string itself. */
-static const char *tr(const char *s) {
-    const char *t = lang_text(s);
-    /* Debug: M1_LANGCHECK=1 prints text shown that no translation covers
-     * (once each), to find what's missing from the table. */
-    if (!t && getenv("M1_LANGCHECK") && !jp_text(s)) {
-        static char seen[64][64];
-        static int n;
-        int found = 0;
-        for (int i = 0; i < n && !found; i++) found = !strcmp(seen[i], s);
-        if (!found && n < 64) {
-            snprintf(seen[n++], sizeof(seen[0]), "%s", s);
-            fprintf(stderr, "[lang] not in the table: \"%s\"\n", s);
-        }
-    }
-    return t ? t : s;
-}
+static const char *tr(const char *s) { return lang_tr(s); }
 
 /* The code point at *s (UTF-8), moving *s past it. */
 static unsigned utf8_next(const char **s) {
@@ -864,12 +862,9 @@ static unsigned utf8_next(const char **s) {
     return cp;
 }
 
-/* Characters (8-pixel cells) a string takes on screen. */
+/* Characters (8-pixel cells) a string takes on screen (translated). */
 static int text_cells(const char *s) {
-    s = tr(s);
-    int n = 0;
-    while (*s) { utf8_next(&s); n++; }
-    return n;
+    return lang_cells(tr(s));
 }
 
 /* Rows r0-7 of a tile (a kana's dakuten or handakuten, drawn in the gap
@@ -1005,6 +1000,7 @@ static void draw_raw(int x, int y, const char *s) {
         else if (*s >= 5 && *s <= 7) draw_glyph(x, y, k_glyphs[(int)*s]);
         else if (*s == '\'') draw_glyph(x, y, k_glyphs[8]);
         else if (*s == '`') draw_glyph(x, y, k_glyphs[9]);
+        else if (*s == '%') draw_glyph(x, y, k_glyphs[12]);
         else if (!VER_JP) draw_tile(x, y, char_code(*s));
         else if (*s == '.') draw_glyph(x, y, k_glyphs[10]);
         else if (*s == ':') draw_glyph(x, y, k_glyphs[11]);
@@ -1089,8 +1085,8 @@ static void draw_hint(int x0, int y0, int h, const char *t) {
     char l1[96], l2[96];
     if (!t) return;
     const int lines = hint_lines(tr(t), l1, l2);
-    draw_text(x0 + 16, hint_y(y0, h, 0), l1);
-    if (lines == 2) draw_text(x0 + 16, hint_y(y0, h, 1), l2);
+    draw_raw(x0 + 16, hint_y(y0, h, 0), l1);
+    if (lines == 2) draw_raw(x0 + 16, hint_y(y0, h, 1), l2);
 }
 
 static void draw_mods_page(void) {
@@ -1126,18 +1122,23 @@ static void draw_mods_page(void) {
     if (s_mods_top + shown < n) draw_glyph(x0 + (PAGE_W - 2) * 8, row_y(y0, shown - 1), k_glyphs[6]);
     /* Why the highlighted mod was not applied (another copy of MOTHER
      * Restored, a patch for another ROM, ...); else, with more than one
-     * mod on, a warning: mods are not made to go together. */
-    const char *hint = NULL;
+     * mod on, a warning on those: mods are not made to go together; else
+     * what its mod.ini says it is. */
+    const char *hint = NULL, *desc = NULL;
+    int is_on = 1; /* (Back) */
     if (s_cursor >= 0 && s_cursor < n && r[s_cursor].kind == MR_USER) {
         const UserMod *u = mods_user(r[s_cursor].idx);
         /* Mods are applied when the game starts: turned on or off since,
          * it takes a restart. */
         if (u->on != u->started_on) hint = "Restart required";
-        else if (u->on && u->problem) hint = u->problem;
+        else if (u->on && u->problem[0]) hint = u->problem;
+        if (u->desc[0]) desc = u->desc;
+        is_on = u->on;
     }
     int on = 0;
     for (int i = 0; i < mods_user_count(); i++) on += mods_user(i)->on != 0;
-    if (!hint && on > 1) hint = "Using more than one mod at once may cause problems";
+    if (!hint && on > 1 && (is_on || !desc)) hint = "Using more than one mod at once may cause problems";
+    if (!hint) hint = desc;
     draw_hint(x0, y0, h, hint);
 }
 
@@ -1178,16 +1179,16 @@ static void draw_quantity_page(void) {
     /* The item, the count between its arrows, the total: three rows. */
     const int w = 28, h = 8;
     const int x0 = (g_dst.w - w * 8) / 2, y0 = (g_dst.h - h * 8) / 2;
-    char line[32];
+    char line[96];
     draw_window(x0, y0, w, h);
     draw_text(x0 + 8, y0, "How many?");
     draw_item_name(x0 + 16, row_y(y0, 0), s_qty_item);
     snprintf(line, sizeof(line), "%u", s_qty_count);
     draw_glyph(x0 + 16, row_y(y0, 1), k_glyphs[6]);  /* less */
-    draw_text(x0 + 32, row_y(y0, 1), line);
+    draw_raw(x0 + 32, row_y(y0, 1), line);
     draw_glyph(x0 + 32 + (int)strlen(line) * 8 + 8, row_y(y0, 1), k_glyphs[5]); /* more */
-    snprintf(line, sizeof(line), "Total %u", s_qty_unit * s_qty_count);
-    draw_text(x0 + 16, row_y(y0, 2), line);
+    snprintf(line, sizeof(line), tr("Total %u"), s_qty_unit * s_qty_count);
+    draw_raw(x0 + 16, row_y(y0, 2), line);
 }
 
 static void draw_unequip_page(void) {
@@ -1215,16 +1216,16 @@ static void draw_unequip_page(void) {
         const uint8_t item = g_wram[d + 0x28 + s_cursor - 0x6000];
         if (item) {
             const unsigned v = prg8(BANK_ItemTable, CPU_ItemTable + item * 8u + 3) & 0x3f;
-            char line[32];
+            char line[96];
             if (s_cursor == 3) {
-                snprintf(line, sizeof(line), "Loses its protection");
+                snprintf(line, sizeof(line), "%s", tr("Loses its protection"));
             } else {
                 const uint16_t at = (uint16_t)(d + (s_cursor == 0 ? 7 : 9) - 0x6000);
                 const unsigned now = g_wram[at] | (g_wram[at + 1] << 8);
-                snprintf(line, sizeof(line), "%s %u to %u", s_cursor == 0 ? "Offense" : "Defense", now,
+                snprintf(line, sizeof(line), tr("%s %u to %u"), tr(s_cursor == 0 ? "Offense" : "Defense"), now,
                          now >= v ? now - v : 0);
             }
-            draw_text(x0 + 16, hint_y(y0, h, 0), line);
+            draw_raw(x0 + 16, hint_y(y0, h, 0), line);
         }
     }
     draw_text(x0 + 16, hint_y(y0, h, 1), s_unequip_note ? s_unequip_note : "A: Unequip item");
@@ -1266,6 +1267,15 @@ static const char *settings_text(void) {
     return p == BIND_PAD_NONE ? NULL : input_pad_name(p);
 }
 
+/* A switch in the table's gamepad column (start, in tiles): a longer word
+ * (a translation's) starts further left, to end where a page's values do. */
+static void draw_switch(int x0, int y, int start, const char *v, int selected) {
+    const int fit = PAGE_W - 2 - text_cells(v);
+    if (fit < start) start = fit;
+    draw_text(x0 + start * 8, y, v);
+    if (selected) draw_tile(x0 + (start - 1) * 8, y, 0xe0);
+}
+
 static void draw_controls_page(void) {
     /* The page grid: the column heads in the top border with the title,
      * an action a row, Reset to defaults and Back side by side, then the
@@ -1292,16 +1302,14 @@ static void draw_controls_page(void) {
         const int i = s_ctl_top + r, y = row_y(y0, r);
         if (i == CTL_RUMBLE) {
             draw_text(x0 + 8, y, "Rumble");
-            draw_text(x0 + k_cell[2] * 8, y, g_config.rumble ? "On" : "Off");
-            if (s_cursor == CTL_RUMBLE) draw_tile(x0 + (k_cell[2] - 1) * 8, y, 0xe0);
+            draw_switch(x0, y, k_cell[2], g_config.rumble ? "On" : "Off", s_cursor == CTL_RUMBLE);
             continue;
         }
         if (i == CTL_TOUCH) {
             char v[16];
             value_text(OPT_TOUCH, v, sizeof(v));
             draw_text(x0 + 8, y, "Touch controls");
-            draw_text(x0 + k_cell[2] * 8, y, v);
-            if (s_cursor == CTL_TOUCH) draw_tile(x0 + (k_cell[2] - 1) * 8, y, 0xe0);
+            draw_switch(x0, y, k_cell[2], v, s_cursor == CTL_TOUCH);
             continue;
         }
         if (i == CTL_RESET) {
@@ -1324,25 +1332,30 @@ static void draw_controls_page(void) {
     if (s_ctl_top > 0) draw_glyph(x0 + (PAGE_W - 2) * 8, row_y(y0, 0), k_glyphs[5]);
     if (s_ctl_top + shown < CTL_ROWS) draw_glyph(x0 + (PAGE_W - 2) * 8, row_y(y0, shown - 1), k_glyphs[6]);
     char hint[96], a[16], sel[16];
+    const char *own = s_cursor == CTL_RUMBLE ? hint_text(OPT_RUMBLE) : s_cursor == CTL_TOUCH ? hint_text(OPT_TOUCH) : NULL;
     if (s_capturing && s_col < 2) {
-        snprintf(hint, sizeof(hint), "Press a key. Esc: cancel");
+        snprintf(hint, sizeof(hint), "%s", tr("Press a key. Esc: cancel"));
     } else if (s_capturing) {
         snprintf(hint, sizeof(hint), "%s", tr("Press button. Wait: cancel"));
-    } else if (s_cursor == CTL_RUMBLE) {
-        snprintf(hint, sizeof(hint), "%s", hint_text(OPT_RUMBLE) ? hint_text(OPT_RUMBLE) : "");
-    } else if (s_cursor == CTL_TOUCH) {
-        snprintf(hint, sizeof(hint), "%s", hint_text(OPT_TOUCH) ? hint_text(OPT_TOUCH) : "");
+    } else if (own) {
+        /* (One that takes both lines leaves no room for the note.) */
+        char l1[96], l2[96];
+        draw_hint(x0, y0, h, own);
+        if (hint_lines(tr(own), l1, l2) == 2) return;
+        hint[0] = 0;
+    } else if (s_cursor == CTL_RUMBLE || s_cursor == CTL_TOUCH) {
+        hint[0] = 0;
     } else {
         bind_text(BIND_A, a, sizeof(a));
         bind_text(BIND_SELECT, sel, sizeof(sel));
         snprintf(hint, sizeof(hint), tr("%s: change  %s: clear"), a, sel);
     }
-    draw_text(x0 + 16, hint_y(y0, h, 0), hint);
+    draw_raw(x0 + 16, hint_y(y0, h, 0), hint);
     /* No pad open: say so. */
-    if (!input_gamepad_count()) snprintf(hint, sizeof(hint), "No gamepad found.");
+    if (!input_gamepad_count()) snprintf(hint, sizeof(hint), "%s", tr("No gamepad found."));
     else if (settings_text()) snprintf(hint, sizeof(hint), tr("%s always opens settings."), settings_text());
     else hint[0] = 0;
-    draw_text(x0 + 16, hint_y(y0, h, 1), hint);
+    draw_raw(x0 + 16, hint_y(y0, h, 1), hint);
 }
 
 static int options_draw_page(void);
@@ -1435,24 +1448,25 @@ static int options_draw_page(void) {
             char hint[96], sel[16];
             bind_text(BIND_SELECT, sel, sizeof(sel));
             if (settings_text()) snprintf(hint, sizeof(hint), tr("%s or %s: Settings"), sel, settings_text());
-            else snprintf(hint, sizeof(hint), "%s: Settings", sel);
-            draw_text((g_dst.w - text_cells(hint) * 8) / 2, 224, hint);
+            else snprintf(hint, sizeof(hint), tr("%s: Settings"), sel);
+            draw_raw((g_dst.w - lang_cells(hint) * 8) / 2, 224, hint);
             drew = 1;
         }
         /* The info bar under a menu waiting for a choice: a black strip
          * on the last two tile rows, below the game's windows. */
-        char info[48];
+        char info[128];
         if (info_bar_text(info, sizeof(info))) {
             const int x0 = (g_dst.w - 32 * 8) / 2;
             const uint32_t black = g_nes_rgb[0x0f], white = g_nes_rgb[0x30];
             for (int y = g_dst.h - 16; y < g_dst.h; y++)
                 for (int x = x0; x < x0 + 256; x++) g_dst.px[y * g_dst.w + x] = y == g_dst.h - 16 ? white : black;
-            draw_text(x0 + 8, g_dst.h - 12, info);
+            draw_raw(x0 + 8, g_dst.h - 12, info);
             drew = 1;
         }
-        /* A short note after an autosave. */
-        const uint32_t at = g_autosave_frame;
-        if (at && REAL_FRAMES() - at < 120) { draw_text(g_dst.w - 8 * (text_cells("Saved") + 2), 224, "Saved"); drew = 1; }
+        /* A short note after an autosave, or any save that failed. */
+        const uint32_t at = g_autosave_frame, now = REAL_FRAMES();
+        const char *note = s_failed_at && now - s_failed_at < 120 ? "Failed" : at && now - at < 120 ? "Saved" : NULL;
+        if (note) { draw_text(g_dst.w - 8 * (text_cells(note) + 2), 224, note); drew = 1; }
         return drew;
     }
     if (s_page == PAGE_MODS) { draw_mods_page(); return 1; }

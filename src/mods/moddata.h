@@ -29,16 +29,19 @@ extern const unsigned char g_text_code[128];
 extern const TextCommand g_text_cmd[];
 extern const int g_text_cmd_count;
 
-/* The ROM before any mod, while mods load (data files and scripts
- * compare with it, and names keep its lengths); NULL after. */
-void moddata_begin(const uint8_t *orig);
+/* While mods load: the ROM before any mod, which data files compare
+ * with; the ROM as the patches so far leave it, without what data files
+ * and scripts changed: a name may be as long as it is in that; and the
+ * ROM with every patch that is on, those still to come too: new text
+ * stays out of what they use. */
+void moddata_begin(const uint8_t *orig, const uint8_t *bare, const uint8_t *patched);
 void moddata_end(void);
 /* A folder holds data files (the tables' files, text.txt, graphics/,
  * map/). */
 int moddata_present(const char *dir);
 /* Applies a folder's data files to g_rom: each entry that differs from
  * orig (the ROM before any mod) is written. Returns NULL, or a short
- * reason for Settings with the details on stderr. */
+ * reason for Settings (until the next call) with the details on stderr. */
 const char *moddata_apply(const char *dir, const uint8_t *orig);
 /* --export-data: writes every data file from g_rom into dir. */
 int moddata_export(const char *dir, char *msg, size_t msg_len);
@@ -56,13 +59,15 @@ int md_field_find(int table, const char *name);
 /* A field from the live image; md_set returns NULL or why not. */
 long md_get(int table, int id, int f);
 const char *md_set(int table, int id, int f, long v);
-/* The name string (at most as long as the original). */
+/* The name string (at most as long as the game's, or a patch's). */
 void md_name(int table, int id, char *out, size_t n);
 const char *md_set_name(int table, int id, const char *s);
-/* Dialogue: a message by number or name (-1: none). */
+/* Dialogue: a message by number or name (-1: none), written as text.txt
+ * has it: the last line's break may be left out, and {end} says there is
+ * none. */
 int md_msg_find(const char *s);
-void md_text(int id, char *out, size_t n);
-const char *md_set_text(int id, const char *s);
+void md_message(int id, char *out, size_t n);
+const char *md_set_message(int id, const char *s);
 /* One 8x8 tile of an 8KB CHR bank (0-31), 64 pixels of 0-3. */
 void md_tile(int bank, int tile, uint8_t px[64]);
 void md_set_tile(int bank, int tile, const uint8_t px[64]);

@@ -1,9 +1,10 @@
 # Builds the port for Windows, Linux, macOS and Android on every push to
-# main (and v* tags) and pull request; each build is kept as a downloadable artifact on the run's
-# page (Actions tab). Pushing a tag v*, or running the workflow by hand
-# with a release name (Actions > Build > Run workflow), also publishes the
-# four builds as a GitHub Release. No ROM is involved: players supply
-# their own.
+# main (and v* tags) and pull request; each build is kept for 14 days as a
+# downloadable artifact on the run's page (Actions tab), as a private
+# repository's storage for them is limited. Pushing a tag v*, or running
+# the workflow by hand with a release name (Actions > Build > Run
+# workflow), also publishes the four builds as a GitHub Release. No ROM is
+# involved: players supply their own.
 name: Build
 
 on:
@@ -24,14 +25,15 @@ jobs:
   windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Configure
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DM1_BUILTIN_RESTORED=OFF
       - name: Build
         run: cmake --build build --config Release --parallel
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ProjectPollyanna-windows-x64
+          retention-days: 14
           path: |
             build/bin/ProjectPollyanna.exe
             README.md
@@ -41,7 +43,7 @@ jobs:
     # too (it only needs the C library; SDL loads the rest at start).
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install SDL's build dependencies
         run: |
           sudo apt-get update
@@ -56,15 +58,16 @@ jobs:
         run: cmake --build build --parallel
       - name: Package
         run: tar -czf ProjectPollyanna-linux-x64.tar.gz -C build/bin ProjectPollyanna -C ../.. README.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ProjectPollyanna-linux-x64
+          retention-days: 14
           path: ProjectPollyanna-linux-x64.tar.gz
 
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Configure
         # One program for both Apple Silicon and Intel Macs.
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM1_BUILTIN_RESTORED=OFF "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
@@ -72,16 +75,17 @@ jobs:
         run: cmake --build build --parallel
       - name: Package
         run: tar -czf ProjectPollyanna-macos.tar.gz -C build/bin ProjectPollyanna -C ../.. README.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ProjectPollyanna-macos
+          retention-days: 14
           path: ProjectPollyanna-macos.tar.gz
 
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -103,9 +107,10 @@ jobs:
         run: ./gradlew --no-daemon assembleRelease
       - name: Package
         run: cp android/app/build/outputs/apk/release/app-release.apk ProjectPollyanna-android.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ProjectPollyanna-android
+          retention-days: 14
           path: ProjectPollyanna-android.apk
 
   release:
@@ -118,7 +123,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: dist
       - name: Package
@@ -126,7 +131,7 @@ jobs:
           zip -j ProjectPollyanna-windows-x64.zip dist/ProjectPollyanna-windows-x64/build/bin/ProjectPollyanna.exe dist/ProjectPollyanna-windows-x64/README.md
           cp dist/ProjectPollyanna-linux-x64/ProjectPollyanna-linux-x64.tar.gz dist/ProjectPollyanna-macos/ProjectPollyanna-macos.tar.gz \
              dist/ProjectPollyanna-android/ProjectPollyanna-android.apk .
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.release || github.ref_name }}
           target_commitish: ${{ github.sha }}
