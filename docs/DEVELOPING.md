@@ -143,6 +143,39 @@ python tools\playtest\playtest.py doors path\to\save.srm
 Set `PT_MOD` to an `.ips` patch or `PT_INI` to a settings file to sweep with those.
 The start of the script lists the rest.
 
+## Making a release
+
+**Once**, make the key that signs the Android app. Keep the file and its
+password safe, and never put them in the repository. If you lose them, players
+have to uninstall the app to update, which deletes their saves.
+
+1. Install a JDK, then run this in a folder outside the repository. It asks
+   for a new password. The name in it can be seen by anyone who has the app.
+
+   ```sh
+   keytool -genkeypair -keystore pollyanna.jks -alias pollyanna -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Project Pollyanna"
+   ```
+
+2. Copy the key as text. In PowerShell:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\pollyanna.jks")) | Set-Clipboard
+   ```
+
+3. On GitHub, open **Settings > Secrets and variables > Actions** and add
+   these with **New repository secret**:
+
+   | Name | Value |
+   |---|---|
+   | `ANDROID_KEYSTORE_BASE64` | The text you copied |
+   | `ANDROID_KEYSTORE_PASSWORD` | The password |
+   | `ANDROID_KEY_ALIAS` | `pollyanna` |
+   | `ANDROID_KEY_PASSWORD` | The same password |
+
+**For each release**, open **Actions > Build > Run workflow**, type a new name
+such as `v1.0` and run it. When all five jobs are green, it's under
+**Releases**. Don't use a name twice.
+
 ## Generated files
 
 ### Symbols from the disassembly

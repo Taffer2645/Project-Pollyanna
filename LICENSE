@@ -25,9 +25,10 @@ SOFTWARE.
 This licence covers Project Pollyanna's own code, documentation and
 artwork. It does not cover:
 
-- MOTHER / EarthBound Beginnings itself. None of the game (its graphics,
-  music, text, maps or data) is in this repository or its releases; the
-  program reads it from the player's own copy of the game.
+- MOTHER / EarthBound Beginnings itself. Apart from the screenshots, none
+  of the game (its graphics, music, text, maps or data) is in this
+  repository, and none at all is in its releases; the program reads it from
+  the player's own copy of the game.
 - The third-party code it uses, which keeps its own licence: SDL3
   (including its Android Java files in android/), Lua, dr_libs, stb_vorbis
   and Lola Retro (third_party/lola-retro). See the README's Credits.

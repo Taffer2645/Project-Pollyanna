@@ -172,10 +172,10 @@ them:
 
 ```
 [4 MYHOME_JUICE]
-*{nintenName}, here's
- some juice.
-{pause}*You are thirsty,
- aren't you?
+*{nintenName}, I made
+ you a sandwich.
+{pause}*Eat it before the
+ dog does!
 ```
 
 - A line can have **22 characters**, counting names at their full length.

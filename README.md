@@ -31,22 +31,14 @@ from EarthBound: enemies you can see on the map, HP that rolls down, item
 storage over the phone and more.
 
 **You need your own ROM of the game** (a copy of it as a `.nes` file). None
-of the game's data is in this repository or the downloads: the port reads
-it from your ROM each time it starts. See [Supported ROMs](#supported-roms).
+of the game's data is in the downloads: the port reads it from your ROM each
+time it starts. See [Supported ROMs](#supported-roms).
 
 > [!NOTE]
 > **Made with AI.** This project was built entirely with an AI coding
 > assistant ([Claude Code](https://claude.com/claude-code)), directed and
 > play-tested by a person. There will be bugs, so please
 > [report any you find](../../issues/new/choose).
-
-<p align="center">
-  <img src="docs/screenshots/battle.png" height="220" alt="A battle against Starmen">
-  <img src="docs/screenshots/magicant.png" height="220" alt="Magicant">
-  <br>
-  <img src="docs/screenshots/graveyard.png" height="220" alt="The graveyard">
-  <img src="docs/screenshots/settings.png" height="220" alt="The EarthBound Features page in Settings">
-</p>
 
 ## Features
 
@@ -58,18 +50,12 @@ Anything that changes how the game plays is off until you turn it on. The
     <td align="center"><img src="docs/screenshots/enemies.png" width="400" alt="UFOs, an eagle, a hippie and a stump near Ninten and Lloyd"><br><b>Visible enemies</b>: see them coming, or sneak up on them</td>
     <td align="center"><img src="docs/screenshots/rolling.gif" width="400" alt="Lloyd's HP rolling down after big hits, then up again as Ninten heals him"><br><b>Rolling HP</b>: heal before it reaches 0</td>
   </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/map.png" width="400" alt="The new map of Reindeer"><br><b>New map</b>: works nearly everywhere, even indoors</td>
-    <td align="center"><img src="docs/screenshots/phone.png" width="400" alt="Who would you like to call? Dad or Minnie"><br><b>Phone storage</b>: call Minnie to store items or get them back</td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/second_screen.png" width="820" alt="Merrysville, and the second screen's map of it"><br><b>Second screen</b>: a live map, stats and items on another monitor,<br>or on the other screen of a dual-screen Android handheld</td>
-  </tr>
 </table>
 
 **More from EarthBound** (in Settings > Gameplay > EarthBound Features)
 
 - Beat weak enemies at once, without a battle.
+- Call Minnie to store items or get them back.
 - Talk to people and check things with one button.
 - See what equipment will do before you buy it.
 - Take equipment off without swapping it for something else.
@@ -78,6 +64,7 @@ Anything that changes how the game plays is off until you turn it on. The
 
 **Gameplay**
 
+- Use a new map that works nearly everywhere, even indoors.
 - Autosave in new areas, after battles and every five minutes.
 - Have more random battles, fewer or none, and more or less EXP and money.
 - Speed up battles, with much less waiting between moves.
@@ -88,6 +75,8 @@ Anything that changes how the game plays is off until you turn it on. The
 
 - Widescreen, or any shape from 4:3 (an old TV) to 21:9 (an ultrawide
   monitor).
+- A live map, stats and items on a second monitor, or on the other screen of
+  a dual-screen Android handheld.
 - Filters that make it look like an old TV or a handheld, and a choice of
   colours.
 - Smoother scrolling as you walk, on screens faster than 60 Hz.
@@ -307,6 +296,8 @@ what to try on real devices, see [docs/TESTING.md](docs/TESTING.md).
 - [dr_wav and dr_mp3](https://github.com/mackron/dr_libs) by David Reid
   (public domain or MIT-0) and [stb_vorbis](https://github.com/nothings/stb)
   by Sean Barrett (public domain or MIT), for mods' music.
+- RetroArch's [libretro-common](https://github.com/libretro/libretro-common)
+  (MIT licence): the Enhanced tone is rebuilt from its audio filters.
 - MOTHER Restored by pancakes, with Tomato's MOTHER 1+2 fan translation and
   Easy Ring design. It's supported as a mod; its patch isn't included and
   comes from [Romhacking.net](https://www.romhacking.net/).
@@ -318,9 +309,9 @@ what to try on real devices, see [docs/TESTING.md](docs/TESTING.md).
 
 ## Legal
 
-This is a free fan project and is not for sale. It includes none of the
-game's data (graphics, music, text or maps); all of that comes from your own
-legally obtained copy. Please don't ask for ROMs or share them.
+This is a free fan project and is not for sale. The downloads include none of
+the game's data (graphics, music, text or maps); all of that comes from your
+own legally obtained copy. The screenshots show the game running. Please don't ask for ROMs or share them.
 
 Project Pollyanna's own code is under the [MIT licence](LICENSE). The
 libraries listed in Credits keep their own licences.

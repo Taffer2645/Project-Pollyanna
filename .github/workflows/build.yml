@@ -39,6 +39,8 @@ jobs:
           path: |
             build/bin/ProjectPollyanna.exe
             README.md
+            LICENSE
+            third_party/licenses/THIRD_PARTY_LICENSES.txt
 
   linux:
     # The oldest supported Ubuntu, so the program runs on older systems
@@ -59,7 +61,7 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
       - name: Package
-        run: tar -czf ProjectPollyanna-linux-x64.tar.gz -C build/bin ProjectPollyanna -C ../.. README.md
+        run: tar -czf ProjectPollyanna-linux-x64.tar.gz -C build/bin ProjectPollyanna -C ../.. README.md LICENSE -C third_party/licenses THIRD_PARTY_LICENSES.txt
       - uses: actions/upload-artifact@v6
         with:
           name: ProjectPollyanna-linux-x64
@@ -76,7 +78,7 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
       - name: Package
-        run: tar -czf ProjectPollyanna-macos.tar.gz -C build/bin ProjectPollyanna -C ../.. README.md
+        run: tar -czf ProjectPollyanna-macos.tar.gz -C build/bin ProjectPollyanna -C ../.. README.md LICENSE -C third_party/licenses THIRD_PARTY_LICENSES.txt
       - uses: actions/upload-artifact@v6
         with:
           name: ProjectPollyanna-macos
@@ -91,6 +93,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: A release needs the signing key
+        # Without it each build is signed with a throwaway key, and players
+        # would lose their saves to update.
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Add the Android signing key before making a release: see docs/DEVELOPING.md, Making a release"
+            exit 1
+          fi
       - name: Signing key
         # Repository secrets: ANDROID_KEYSTORE_BASE64 (the .jks, base64),
         # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
@@ -106,7 +119,8 @@ jobs:
           POLLYANNA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           POLLYANNA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           POLLYANNA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
+        # (bash: an upload from Windows can lose the script's executable mark.)
+        run: bash ./gradlew --no-daemon assembleRelease
       - name: Package
         run: cp android/app/build/outputs/apk/release/app-release.apk ProjectPollyanna-android.apk
       - uses: actions/upload-artifact@v6
@@ -130,7 +144,8 @@ jobs:
           path: dist
       - name: Package
         run: |
-          zip -j ProjectPollyanna-windows-x64.zip dist/ProjectPollyanna-windows-x64/build/bin/ProjectPollyanna.exe dist/ProjectPollyanna-windows-x64/README.md
+          w=dist/ProjectPollyanna-windows-x64
+          zip -j ProjectPollyanna-windows-x64.zip $w/build/bin/ProjectPollyanna.exe $w/README.md $w/LICENSE $w/third_party/licenses/THIRD_PARTY_LICENSES.txt
           cp dist/ProjectPollyanna-linux-x64/ProjectPollyanna-linux-x64.tar.gz dist/ProjectPollyanna-macos/ProjectPollyanna-macos.tar.gz \
              dist/ProjectPollyanna-android/ProjectPollyanna-android.apk .
       - uses: softprops/action-gh-release@v3
@@ -146,4 +161,4 @@ jobs:
           body: |
             You need your own EarthBound Beginnings (US) or MOTHER (Japan) ROM; see the README.
 
-            Android: install the APK over an earlier one to keep your save (builds from before this release were signed differently and need uninstalling first, which deletes the save).
+            To update, copy the new files over the old ones, or install the new APK over the old one. Your save is kept.

@@ -51,6 +51,8 @@ android {
             version '3.22.1'
         }
     }
+    // The licences of the code the app includes, inside the APK.
+    sourceSets.main.assets.srcDirs += '../../third_party/licenses'
     lint {
         abortOnError = false
     }
