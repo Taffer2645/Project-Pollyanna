@@ -157,7 +157,6 @@ jobs:
             ProjectPollyanna-linux-x64.tar.gz
             ProjectPollyanna-macos.tar.gz
             ProjectPollyanna-android.apk
-          generate_release_notes: true
           body: |
             You need your own EarthBound Beginnings (US) or MOTHER (Japan) ROM; see the README.
 
