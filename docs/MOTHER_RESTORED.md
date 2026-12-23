@@ -1,39 +1,47 @@
 # MOTHER Restored
 
-The port supports MOTHER Restored v2.0 as a mod. It's a hack by pancakes,
-with the translation and the Easy Ring from Tomato's MOTHER 1+2 fan
-translation. The patch isn't included; it comes from
-[Romhacking.net](https://www.romhacking.net/).
+MOTHER Restored is a mod by pancakes that brings the game closer to the
+Japanese original. Its translation and its Easy Ring come from Tomato's MOTHER
+1+2 fan translation. The port supports version 2.0, and you need the US version
+of the game to use it.
 
-It needs the US version.
+The mod isn't included. You can download it from
+[Romhacking.net](https://www.romhacking.net/).
 
 ## Playing it
 
-1. Put `MOTHER Restored v2.0.bps` in the `mods` folder, next to the program.
+1. Put `MOTHER Restored v2.0.bps` in the `mods` folder, next to the program. If
+   there's no `mods` folder, make one.
 2. Turn on **MOTHER Restored** under **Settings > Mods**.
 3. Restart the game.
 
 ## What it changes
 
-- **Graphics**: the title screen, characters and more, closer to the Japanese
-  game.
-- **Text**: the fan translation, with its own font and bigger windows.
-- **Easy Ring**: a present in Ninten's house that makes levelling up quicker
-  while you wear it.
-- **Bug fixes**: Minnie's colours in the ending, a wrong name in one battle
-  message, and the guitarist in Magicant who checks Ninten's level.
+- **Graphics**: the title screen, the characters and more look closer to the
+  Japanese game.
+- **Text**: it uses the fan translation, with its own font and bigger windows.
+- **Easy Ring**: there's a present in Ninten's house with a ring inside. While
+  you wear it, you level up more quickly.
+- **Bug fixes**: it corrects Minnie's colours in the ending, a wrong name in one
+  battle message, and the guitarist in Magicant who checks Ninten's level.
 
 ## The Easy Ring
 
-The port makes the ring gentler than the original mod does. To change that,
-close the game and edit the `[easy_ring]` section of `pollyanna.ini`. For the
-mod's own ring, use the last column (`patch` is a word you type):
+In the port, the ring's effects are gentler than in the original mod. If you'd
+like to change them:
 
-| Setting | The port's | The mod's own |
+1. Close the game.
+2. Open `pollyanna.ini`, next to the program, in a text editor.
+3. Find the `[easy_ring]` section and change the numbers.
+
+To make the ring work as it does in the original mod, use the values in the
+last column. Where it says `patch`, type that word instead of a number.
+
+| Setting | In the port | In the original mod |
 |---|---|---|
-| Random battles (`ring_encounters`) | 70 (percent) | `patch` (about a quarter) |
-| EXP (`ring_exp`) | 250 (percent) | 400 |
-| Money (`ring_money`) | 200 (percent) | 200 |
+| Random battles (`ring_encounters`) | 70 (percent of normal) | `patch` (about a quarter) |
+| EXP (`ring_exp`) | 250 (percent of normal) | 400 |
+| Money (`ring_money`) | 200 (percent of normal) | 200 |
 | Defense (`ring_defense`) | 8 | `patch` (said to be 28) |
 | Steps without a battle after each one (`ring_safe_steps`) | 10 | 0 |
 

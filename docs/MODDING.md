@@ -1,9 +1,15 @@
 # Modding guide
 
-You can change the game with text files and pictures, and add new things with
-scripts. You don't need a ROM editor.
+This guide shows you how to make your own mods. You can change a lot of the game
+just by editing text files and pictures: enemies, items, dialogue, graphics, the
+map and the music. If you know a little programming, or want to learn, you can
+add completely new things with scripts. You don't need a ROM editor for any of
+it.
 
-- [Your first mod](#your-first-mod)
+If you've never made a mod, start with [Your first mod](#your-first-mod). The
+rest is for looking things up when you need them.
+
+- [Your first mod](#your-first-mod): [opening a terminal](#opening-a-terminal)
 - [mod.ini](#modini)
 - [Data files](#data-files): [enemies and items](#enemies-and-items),
   [battles, PSI and characters](#battles-psi-and-characters),
@@ -14,40 +20,57 @@ scripts. You don't need a ROM editor.
   [sprites and actors](#sprites-and-actors),
   [changing data](#changing-data-from-a-script)
 
-There are two examples to copy into your `mods` folder and try:
+There are also two finished examples. Copy one into your `mods` folder to try
+it, then open its files to see how it works:
 
-- [Tougher start](../examples/mods/Tougher%20start) uses only data files:
-  stronger early enemies, cheaper food and new lines of text.
-- [Visible enemies](../examples/mods/Visible%20enemies) is a script that puts
+- [Tougher start](../examples/mods/Tougher%20start) only uses text files. It
+  makes the first enemies stronger and food cheaper, and changes some of the
+  text.
+- [Visible enemies](../examples/mods/Visible%20enemies) uses a script to put
   enemies on the map, where they chase you.
 
 ## Your first mod
 
-1. Open a terminal in the program's folder and run this. (In Windows' Command
-   Prompt, leave out the `./`.)
+1. Get the game's data as files you can edit. Open a terminal in the program's
+   folder ([here's how](#opening-a-terminal)) and run this command:
 
    ```sh
    ./ProjectPollyanna --export-data "My data"
    ```
 
-   It writes the game's data from your ROM into a folder called `My data`.
-   It includes changes from any mods you have on, so turn them off if you want
-   the original data.
-2. Make a folder called `mods` next to the program, if there isn't one, and a
-   folder in it for your mod, such as `mods/My mod`.
-3. Copy in only the files you want to change, and edit them. Save text files
-   as UTF-8.
-4. Turn it on under **Settings > Mods** and restart the game.
+   This reads the data from your ROM and puts it in a new folder called
+   `My data`. If you have any mods turned on, their changes are included, so
+   turn them off first if you want the original data.
+2. Make a folder for your mod. It goes inside a folder called `mods`, next to
+   the program, so you end up with something like `mods/My mod`.
+3. Copy the files you want to change from `My data` into your mod's folder, and
+   edit the copies. Leave out any files you aren't changing. If your text editor
+   asks about encoding when you save, choose UTF-8.
+4. Start the game, turn your mod on under **Settings > Mods**, then restart.
 
-If something's wrong, **Settings > Mods** says why the mod didn't load. Start
-the game from a terminal to see every error.
+If something's wrong with your mod, **Settings > Mods** tells you why it didn't
+load. To see every error, start the game from a terminal.
 
-To share a mod, share its folder. Leave out files you didn't change, so you
-don't share the original game's data.
+To share your mod, share its folder. Make sure it only has files you've changed,
+so you aren't sharing the original game's data.
+
+### Opening a terminal
+
+A terminal is a window where you type commands. It needs to be open in the
+folder where the program is:
+
+- **Windows**: open the folder in File Explorer, click the address bar at the
+  top, type `cmd` and press Enter. This opens Command Prompt. Leave out the `./`
+  at the start of the commands in these guides.
+- **macOS**: open the Terminal app, type `cd` and a space, drag the folder onto
+  the window, and press Enter.
+- **Linux**: in most file managers, you can right-click inside the folder and
+  choose something like **Open in Terminal**.
 
 ## mod.ini
 
-This is optional. It's what **Settings > Mods** shows.
+This is a small text file with your mod's name and description, which appear
+under **Settings > Mods**. You don't have to have one.
 
 ```ini
 name = My mod
@@ -57,12 +80,13 @@ patch = patch.bps   ; leave this out if you have no patch
 script = other.lua  ; leave this out if it's called main.lua
 ```
 
-The description has two lines of 29 characters. The author isn't shown in the
-game.
+There's room for two lines of 29 characters in the description. The author's name
+isn't shown in the game.
 
 ## Data files
 
-These work with EarthBound Beginnings (US).
+These are the files you get from `--export-data`. They only work with EarthBound
+Beginnings (US).
 
 | File | What's in it |
 |---|---|
@@ -75,16 +99,19 @@ These work with EarthBound Beginnings (US).
 | `map/` | The world map |
 | `music/` | A list of the songs, and your own music |
 
-You can delete anything in a file that you don't change, but keep each message,
-and each line of the map, whole. Two mods can change different things in the
+A file only needs the parts you've changed, so you can delete everything else in
+it. The exceptions are messages and lines of the map: keep each of those whole,
+even if you only change part of it. Two mods can change different things in the
 same file.
 
-If a file has a mistake, none of the mod is used, and **Settings > Mods**
-shows the file and line. Mistakes in `music/` only show in the terminal.
+If there's a mistake in a file, the whole mod is left out, and
+**Settings > Mods** shows you the file and line to look at. Mistakes in `music/`
+are different: they only show in the terminal.
 
-Some values are the game's own codes. Where it says "see the disassembly", look
-in the file named there in [mother-main](https://github.com/Nathan-R-Og/mother),
-a readable copy of the game's code.
+Some values are codes that only make sense to the game. Where a table says "see
+the disassembly", you can look them up in
+[mother-main](https://github.com/Nathan-R-Og/mother), a version of the game's
+code that people can read. The table gives the name of the file to look in.
 
 ### Enemies and items
 
@@ -99,8 +126,11 @@ money = 8
 cost = 80
 ```
 
-A name can't be longer than the original. Some entries share one name, such as
-the items called OrangeJuice, so renaming one renames them all.
+The number in brackets says which enemy or item it is. This example changes enemy
+48 and item 2.
+
+A new name can't be longer than the original one. Some entries share a name, such
+as the items called OrangeJuice, so if you rename one, you rename them all.
 
 **Enemies**
 
@@ -125,7 +155,8 @@ the items called OrangeJuice, so renaming one renames them all.
 
 ### Battles, PSI and characters
 
-The exported files have notes that say which enemy or character each entry is.
+The files you exported have notes in them that say which enemy or character each
+entry is.
 
 **`battles.txt`**: `[battle n]` is a group of enemies that fight together. Each
 place on the map picks from these groups.
@@ -167,8 +198,8 @@ Man.
 
 ### Dialogue
 
-Each message in `text.txt` has a heading, then its lines as the game shows
-them:
+Each message in `text.txt` starts with a heading in brackets. Below it are the
+message's lines, laid out as you see them in the game:
 
 ```
 [4 MYHOME_JUICE]
@@ -178,10 +209,12 @@ them:
  dog does!
 ```
 
-- A line can have **22 characters**, counting names at their full length.
-- Messages can be longer than the original. There's room for about 45,000
-  characters of changed text in all.
-- Battle messages start with `B_`, such as `B_YOU_WIN`.
+- A line can have up to **22 characters**. Names count too, at their full length.
+- Your messages can be longer than the originals. Altogether, there's room for
+  about 45,000 characters of changed text.
+- The headings of battle messages start with `B_`, such as `B_YOU_WIN`.
+
+Some things have to be written in a special way:
 
 | Write | To get |
 |---|---|
@@ -214,14 +247,20 @@ The game's graphics are in `chr_00.png` to `chr_0F.png`, `chr_1A.png` and
 `chr_1B.png`. Each has 512 tiles of 8 x 8 pixels. Edit them in any picture
 editor, and keep the size at 128 x 256.
 
-They're in four greys, because the game adds the colours. Any other colour
-becomes the nearest grey, and transparent becomes black.
+The pictures only use four shades of grey, because the game adds the colours
+itself. If you use any other colour, it becomes the nearest grey. Transparent
+areas become black.
 
 ### The map
 
-The world is a grid of 256 x 256 chunks, each 64 x 64 pixels. Towns, buildings
-and caves are all parts of it. The numbers in these files are in hex, except
-the row numbers.
+This is the most complicated part of the game to change, so it helps to know how
+the map is put together. The whole world is one big grid of 256 x 256 squares
+called chunks, and each chunk is 64 x 64 pixels. Towns, buildings and caves are
+all somewhere on this grid.
+
+Except for the row numbers, the numbers in these files are in hexadecimal (hex).
+That's a way of counting that goes from 0 to 9, then A to F, so 0A is 10, 10 is
+16 and FF is 255. Most calculator apps can convert them for you.
 
 | File | What's in it |
 |---|---|
@@ -244,26 +283,34 @@ the row numbers.
 - **Palettes**: each has 4 sets of 4 NES colours (00-3F). Leave higher numbers
   alone; those colours change during the story.
 
-To see your map as a picture, use `tools/map_preview.py` from the source code.
-It needs Python with Pillow and numpy. Export with your mod turned on first.
+To see your map as a picture, you can use `tools/map_preview.py`, which comes with
+the source code. You need Python, with its Pillow and numpy packages installed.
+Turn your mod on and export the data again first, so the picture has your
+changes in it.
 
 ```sh
 python tools/map_preview.py "My data" world.png
 python tools/map_preview.py "My data" room.png --area 6 46 13 51 --grid
 ```
 
-The first draws the whole world at a quarter of its size: each chunk is 16 x 16
-pixels, and the top row is row 32. The second draws one part at full size, with
-a line around each chunk. Its four numbers are the first column and row, then
-the last, in decimal.
+The first command draws the whole world at a quarter of its size, so each chunk
+is 16 x 16 pixels. The top row of the picture is row 32.
+
+The second command draws just one part at full size, with a line around each
+chunk. The four numbers are the first column and row, then the last column and
+row. These are ordinary numbers, not hex.
 
 ### Music
 
-Put `.ogg`, `.mp3` or `.wav` files in a `music` folder in your mod. Name each
-after the song it replaces: by number (`1F.ogg`), by name (`Level_Up.mp3`) or
-both (`1F Level_Up.wav`). The exported `music/music.txt` lists every song.
+You can replace any song with your own `.ogg`, `.mp3` or `.wav` file. Make a
+folder called `music` inside your mod's folder, and put your files there. Each
+file's name says which song it replaces. You can use the song's number
+(`1F.ogg`), its name (`Level_Up.mp3`) or both (`1F Level_Up.wav`). For a list of
+every song, look in the `music/music.txt` you exported.
 
-Music loops from the start. To change that, make your own `music/music.txt`:
+When your music reaches the end, it starts again from the beginning. If you'd
+rather it went back to a different point, or you want to change the volume, make
+your own `music/music.txt`:
 
 ```
 Home = 12.5            # at the end, go back to 12.5 seconds
@@ -271,32 +318,42 @@ Mt_Itoi = 8 95.25      # at 95.25 seconds, go back to 8
 volume = 0.8           # for all of this mod's songs; 1 is normal
 ```
 
-Short tunes, such as Level Up, last as long as the original. A longer file is
-cut off.
+Short tunes, such as Level Up, always last as long as the original. If your file
+is longer, the end is cut off.
 
 ## Patches
 
-If you'd rather use a NES ROM editor:
+If you already use a NES ROM editor, you can turn your changes into a mod. A
+patch is a small file that holds only the differences between two versions of a
+ROM, so you can share it without sharing the game.
 
-1. Edit a **copy** of your ROM.
-2. Run this. It puts only your changes in `mods/My mod`, as a `.bps` patch.
-   Add `--ips` for an `.ips` patch.
+1. Edit a **copy** of your ROM, not the original.
+2. Run this command, with your edited ROM's name and a name for your mod. It
+   makes `mods/My mod`, with your changes in it as a `.bps` patch. Add `--ips` if
+   you'd rather have an `.ips` patch.
 
    ```sh
    ./ProjectPollyanna --make-mod "edited.nes" "My mod"
    ```
 
-3. Fill in the `mod.ini` it made.
+3. Open the `mod.ini` it made, and fill in your mod's details.
 
 A patch can change the game's data: graphics, text, maps, enemies, items and
-music. Changes to the game's code do nothing, because the port doesn't run the
-ROM's code.
+music. It can't change how the game works, because the port has its own code and
+doesn't run the code in the ROM. For that, use a script.
 
 ## Scripts
 
-Scripts are written in [Lua 5.4](https://www.lua.org/manual/5.4/). Put yours
-in `main.lua`. It runs once when the game starts, and asks to be called when
-things happen:
+Scripts let you add new things to the game, instead of only changing what's
+already there. They're written in Lua, a programming language that's fairly easy
+to learn. If you haven't used it before, its
+[manual](https://www.lua.org/manual/5.4/) covers everything, but a beginner's
+tutorial is a better place to start. This part of the guide assumes you know the
+basics.
+
+Put your script in a file called `main.lua`. It runs once, when the game starts.
+In it, you tell the game which events you're interested in and what to do when
+they happen. This one gives you $10 extra each time you win a battle:
 
 ```lua
 game.on("battle_end", function(group, result)
@@ -306,12 +363,17 @@ game.on("battle_end", function(group, result)
 end)
 ```
 
-- Scripts can't read or write files, start programs or use the internet.
-- A script stuck in a loop is stopped with an error.
-- `print` writes to the terminal.
-- Positions are in **pixels on the world map**, measured at the feet. A map
-  cell is 16 x 16 pixels.
-- For random numbers, use `math.random`. It doesn't affect the game's own.
+Some things to know:
+
+- For safety, scripts can't read or write files, start other programs or use the
+  internet.
+- If a script gets stuck in a loop, the game stops it and shows an error.
+- `print` writes to the terminal, which is handy for finding out what your script
+  is doing.
+- Positions are in **pixels on the world map**, measured from a character's feet.
+  A map cell is 16 x 16 pixels.
+- For random numbers, use `math.random`. It doesn't affect the game's own random
+  numbers.
 
 ### Events
 
@@ -342,8 +404,9 @@ end)
 
 ### Sprites and actors
 
-An **actor** is something you put on the map: an enemy, a person or an item.
-It's drawn above the ground, and below windows and the game's own characters.
+An **actor** is anything your script puts on the map, such as an enemy, a person
+or an item. Actors are drawn on top of the ground, but behind windows and the
+game's own characters. A **sprite** is the picture an actor uses.
 
 | Function | Does |
 |---|---|
@@ -353,8 +416,8 @@ It's drawn above the ground, and below windows and the game's own characters.
 | `game.actors()` | Lists every mod's actors |
 | `actor:remove()` | Takes an actor off the map |
 
-You can change these at any time, and add your own (but not `remove` or
-`removed`):
+Every actor has the fields below, and you can change them at any time. You can
+also add fields of your own, with any name except `remove` or `removed`:
 
 | Field | Meaning |
 |---|---|
@@ -369,8 +432,10 @@ title screen.
 
 ### Changing data from a script
 
-Reading works at any time. Changing only works while `main.lua` first runs,
-not in an event. A bad value stops the script with an error that says why.
+A script can also change the same data as the text files. You can read a value at
+any time, but you can only change one while `main.lua` first runs, not later in
+an event. If you give a value that isn't allowed, the script stops with an error
+that says why.
 
 | Function | Does |
 |---|---|

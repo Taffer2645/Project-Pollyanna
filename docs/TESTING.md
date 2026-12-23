@@ -1,11 +1,13 @@
 # Testing checklist
 
-Things to try on real devices before a release. The automated tests can't
-see these.
+These are things to try on real devices before a new version comes out, because
+the automated tests can't check them. You don't have to do them all: every one
+helps.
 
-Found a problem? Use the [bug report form](../../../issues/new/choose).
-Attach `pollyanna.ini`, and your save (`pollyanna.srm`) if it helps. Never
-attach a ROM.
+If you find a problem, please fill in the
+[bug report form](../../../issues/new/choose). Attach your settings file
+(`pollyanna.ini`), and your save (`pollyanna.srm`) if it helps to show the
+problem. Never attach a ROM.
 
 ## Everywhere
 

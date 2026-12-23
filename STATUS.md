@@ -1,7 +1,8 @@
 # Status
 
-The game is finished. This is what's been tested. For things to try on real
-devices, see the [testing checklist](docs/TESTING.md).
+The port is finished, and you can play the whole game. This page lists what has
+been tested so far, and what hasn't. If you'd like to help, the
+[testing checklist](docs/TESTING.md) has things to try on real devices.
 
 ## Tested
 
@@ -10,7 +11,7 @@ By playing:
 - EarthBound Beginnings (US), from start to finish.
 - MOTHER Restored, from start to finish.
 
-By automated tests:
+By automated tests, which play the game by themselves and look for problems:
 
 | What | Result |
 |---|---|
@@ -24,7 +25,7 @@ By automated tests:
 | MOTHER (Japan) against an emulator | [See the results](docs/JAPANESE.md#how-it-was-tested) |
 | MOTHER Restored: doors, battles and random button presses | No crashes or hangs |
 
-The tests can be run again with `tools/playtest/playtest.py`; see
+Developers can run these tests again: see
 [DEVELOPING.md](docs/DEVELOPING.md#playtest-sweeps).
 
 ## Not tested yet

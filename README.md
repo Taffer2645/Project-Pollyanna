@@ -19,20 +19,22 @@
   <a href="docs/SETTINGS.md">Settings guide</a>
 </p>
 
-Project Pollyanna is a port of MOTHER, the 1989 NES game known in the West
-as EarthBound Beginnings, to Windows, Linux, macOS and Android. The whole
-game is playable, from the intro to the credits.
+Project Pollyanna lets you play MOTHER, the 1989 NES game known in the West as
+EarthBound Beginnings, on Windows, Linux, macOS and Android. The whole game is
+playable, from the intro to the credits.
 
-It isn't an emulator: the game's code has been rewritten in C to run
-directly on modern systems, following the fan-made
-[mother-main disassembly](https://github.com/Nathan-R-Og/mother). It plays
-like the original, but in widescreen, and you can turn on extras borrowed
-from EarthBound: enemies you can see on the map, HP that rolls down, item
-storage over the phone and more.
+It's a port, not an emulator. An emulator pretends to be the old console so it
+can run the original game. Here, the game's code has been rewritten in C to run
+directly on modern systems, using a
+[fan-made breakdown of the original code](https://github.com/Nathan-R-Og/mother)
+as the guide. It plays like the original, but in widescreen. You can also turn
+on extras borrowed from EarthBound: enemies you can see on the map, HP that
+rolls down, item storage over the phone and more.
 
-**You need your own ROM of the game** (a copy of it as a `.nes` file). None
-of the game's data is in the downloads: the port reads it from your ROM each
-time it starts. See [Supported ROMs](#supported-roms).
+**You need your own ROM of the game**, which is a copy of the game as a `.nes`
+file. The downloads don't include any of the game's data. The port reads it
+from your ROM each time it starts. See [Supported ROMs](#supported-roms) for
+the versions that work.
 
 > [!NOTE]
 > **Made with AI.** This project was built entirely with an AI coding
@@ -42,7 +44,8 @@ time it starts. See [Supported ROMs](#supported-roms).
 
 ## Features
 
-Anything that changes how the game plays is off until you turn it on. The
+Anything that changes how the game plays is off until you turn it on, so you
+can play the original game or add as much as you like. The
 [settings guide](docs/SETTINGS.md) explains every option.
 
 <table>
@@ -54,48 +57,50 @@ Anything that changes how the game plays is off until you turn it on. The
 
 **More from EarthBound** (in Settings > Gameplay > EarthBound Features)
 
-- Beat weak enemies at once, without a battle.
+- Beat weak enemies instantly, without going into a battle.
 - Call Minnie to store items or get them back.
-- Talk to people and check things with one button.
-- See what equipment will do before you buy it.
-- Take equipment off without swapping it for something else.
-- Pass new items to whoever has room when someone's Goods are full.
+- Talk to people and check things with one button, instead of using the menu.
+- See how a piece of equipment will change your stats before you buy it.
+- Take equipment off without having to swap it for something else.
+- When someone's Goods are full, pass new items to whoever has room.
 - Pick from preset names for the party.
 
 **Gameplay**
 
-- Use a new map that works nearly everywhere, even indoors.
-- Autosave in new areas, after battles and every five minutes.
-- Have more random battles, fewer or none, and more or less EXP and money.
+- Use a new, more detailed map that works nearly everywhere, even indoors.
+- Let the game save for you in new areas, after battles and every five minutes.
+- Choose how often random battles happen, or turn them off, and earn more or
+  less EXP and money.
 - Speed up battles, with much less waiting between moves.
-- Buy several of an item at once.
-- Have Ana, Lloyd and Teddy join close to Ninten's level.
+- Buy several of the same item at once.
+- Have Ana, Lloyd and Teddy join you close to Ninten's level, so they don't
+  have to catch up.
 
 **Picture and sound**
 
-- Widescreen, or any shape from 4:3 (an old TV) to 21:9 (an ultrawide
-  monitor).
-- A live map, stats and items on a second monitor, or on the other screen of
-  a dual-screen Android handheld.
-- Filters that make it look like an old TV or a handheld, and a choice of
+- Play in widescreen, or in any shape from 4:3 (an old TV) to 21:9 (an
+  extra-wide monitor).
+- See a live map, stats and items on a second monitor, or on the other screen
+  of a dual-screen Android handheld.
+- Make the game look like it's on an old TV or a handheld, and choose its
   colours.
-- Smoother scrolling as you walk, on screens faster than 60 Hz.
-- No sprite flicker, if you'd rather not have it.
-- Stereo, and drums that keep playing in menus.
+- Get smoother scrolling as you walk, if your screen is faster than 60 Hz.
+- Stop characters from flickering when there are a lot of them on screen.
+- Hear the music in stereo, and keep the drums playing while menus are open.
 
 **Controls and accessibility**
 
-- Play with a keyboard, gamepad, touchscreen or mouse, with rumble,
-  fast-forward and buttons you can change.
-- Turn down the flashing, turn off screen shake, use colour-blind filters,
-  or tap to run instead of holding the button.
+- Play with a keyboard, gamepad, touchscreen or mouse. You can change the
+  buttons, turn on rumble and fast-forward through slow parts.
+- Turn down the flashing, turn off screen shake, use filters for colour
+  blindness, or press once to run instead of holding the button.
 
 ## Getting started
 
 ### 1. Get the port
 
-Download it from [Releases](../../releases). If nothing is there yet, you
-can [build it yourself](#building).
+Go to [Releases](../../releases) and download the file for your system. If
+you'd rather make it from the source code, see [Building](#building).
 
 | System | Download | Runs on |
 |---|---|---|
@@ -104,14 +109,16 @@ can [build it yourself](#building).
 | macOS | `ProjectPollyanna-macos.tar.gz` | macOS 11 or later, Apple Silicon or Intel |
 | Android | `ProjectPollyanna-android.apk` | Android 5.0 or later |
 
-On a computer, unpack it into a folder of its own. On Android, open the
-`.apk` to install it.
+- **On a computer**, unpack the download into a folder of its own. The game
+  keeps your save and settings in that folder.
+- **On Android**, open the `.apk` file to install the app.
 
 <details>
 <summary>If your system won't open it</summary>
 
-The downloads aren't signed, so your system may not trust them the first
-time.
+Your system may show a warning the first time you open the game. That's because
+the downloads don't come from a developer registered with Microsoft, Apple or
+Google. To open it anyway:
 
 - **Windows**: choose **More info**, then **Run anyway**.
 - **macOS**: go to **System Settings > Privacy & Security** and choose
@@ -123,43 +130,52 @@ time.
 
 ### 2. Add your ROM
 
-- **On a computer**, put your `.nes` file in the same folder as the
-  program. The name doesn't matter. If the port can't find a ROM it can
-  use, it asks you to choose one, and remembers it.
-- **On Android**, the app asks you to choose the file the first time, and
-  keeps its own copy.
+- **On a computer**, put your `.nes` file in the same folder as the program.
+  It doesn't matter what the file is called. If the game can't find a ROM that
+  works, it asks you to choose one and remembers it for next time.
+- **On Android**, the app asks you to choose the file the first time you open
+  it. It keeps its own copy, so you only have to do this once.
 
 ### 3. Play
 
-Open **ProjectPollyanna** and play. When you want to turn on some extras,
-open Settings:
+Open **ProjectPollyanna** and play. If you'd like to turn on some extras, open
+Settings:
 
-- **Keyboard**: Esc, at any time.
-- **Gamepad**: Select on the title screen or the file select. In a game,
-  choose **Setup** in the command menu.
-- **Android**: Back, or the SETTINGS button on the screen.
+- **Keyboard**: press Esc at any time.
+- **Gamepad**: press Select on the title screen or the file select screen. Once
+  you're in a game, choose **Setup** in the command menu.
+- **Android**: use Back, or tap the SETTINGS button on the screen.
 
 ### Your save
 
-On a computer, your save is `pollyanna.srm`, next to the program, and your
-settings are in `pollyanna.ini`. To carry on from an emulator, copy its save
-file (it ends in `.srm`) next to the program and rename it `pollyanna.srm`
-before you start.
+**On a computer**, your save is a file called `pollyanna.srm`, next to the
+program. Your settings are in `pollyanna.ini`. Back up both if you want to keep
+them safe.
 
-On Android, both are kept inside the app. Updating the app keeps them;
-uninstalling it deletes them.
+If you've been playing in an emulator, you can carry on from where you were:
+
+1. Find the emulator's save file. Its name ends in `.srm`.
+2. Copy it into the same folder as the program.
+3. Rename the copy `pollyanna.srm`, then start the game.
+
+**On Android**, your save and settings are kept inside the app. They stay when
+you update the app, but uninstalling it deletes them.
 
 ### Supported ROMs
 
-The US release, the US prototype, EarthBound Zero and the Japanese MOTHER
-all work.
+You can use the US release, the US prototype, EarthBound Zero or the original
+Japanese MOTHER.
 
 <details>
 <summary>The exact versions</summary>
 
-An MD5 is a file's fingerprint; you only need it if your ROM isn't accepted.
-Yours may differ if its header (the first few bytes, which describe the
-cartridge) is missing or wrong. That's fine: the port checks the rest.
+You only need this if the game doesn't accept your ROM. An MD5 is a code worked
+out from a file's contents, like a fingerprint, so you can use it to check
+exactly which version you have.
+
+Your ROM's MD5 may be different if its header is missing or wrong. The header is
+a few bytes at the start of the file that describe the cartridge. That's fine,
+because the port checks the rest of the file.
 
 | ROM | MD5 |
 |---|---|
@@ -174,22 +190,25 @@ cartridge) is missing or wrong. That's fine: the port checks the rest.
 <details>
 <summary>Playing MOTHER (Japan)</summary>
 
-On a computer, put it in the program's folder instead of a US ROM. If
-you've already played another version, set `rom = ...` in `pollyanna.ini` to
-its file name. On Android, choose it when the app first asks.
+**On a computer**, put the Japanese ROM in the program's folder instead of a US
+one. If you've already played another version, open `pollyanna.ini` in a text
+editor and set `rom = ...` to the Japanese ROM's file name.
 
-A few things are different:
+**On Android**, choose the Japanese ROM when the app first asks for one.
+
+A few things are different in this version:
 
 - Settings is in Japanese.
 - B shows the party's stats, and Start and Select do nothing on the map.
-  There's no running unless you turn it on under Settings > Gameplay >
-  Running; then hold Start or Select.
-- There's no Setup command, so the gamepad's top button (Y on Xbox) opens
-  Settings.
-- Some extras are only for the US version; the settings guide
+- There's no running unless you turn it on under Settings > Gameplay > Running.
+  Then you hold Start or Select to run.
+- There's no Setup command, so on a gamepad you open Settings with the top
+  button (Y on an Xbox controller).
+- Some extras only work in the US version. The settings guide
   [lists them](docs/SETTINGS.md#mother-japan).
 
-There's more in [docs/JAPANESE.md](docs/JAPANESE.md).
+[MOTHER (Japan)](docs/JAPANESE.md) has more about this version and how it was
+tested.
 
 </details>
 
@@ -207,62 +226,71 @@ There's more in [docs/JAPANESE.md](docs/JAPANESE.md).
 | Fullscreen | F11 | |
 | Settings | Esc | See [Play](#3-play) |
 
-You can change the keys and buttons under **Settings > Controls**. While
-you're in a game, **Settings > Gameplay** also lets you choose what B, Start
-and Select do.
+You can change any of these keys and buttons under **Settings > Controls**.
+Once you're in a game, you can also choose what B, Start and Select do, under
+**Settings > Gameplay**.
 
 ### Playing with touch or a mouse
 
-You can play the whole game without a keyboard or a gamepad.
+You can play the whole game by tapping or clicking, without a keyboard or a
+gamepad.
 
-- **Walk**: tap or click where you want to go, and the party finds its way
-  there. Hold and drag, and they follow.
+- **Walk**: tap or click where you want to go, and the party finds its own way
+  there. To keep them walking, hold and drag, and they follow.
 - **Talk or check**: tap a person or a thing.
-- **Go inside**: tap a door or stairs.
-- **Menus, shops and battles**: tap a choice. Tap outside the windows, or
-  right-click, to go back.
-- **Messages**: tap to go on.
+- **Go inside**: tap a door or some stairs.
+- **Menus, shops and battles**: tap the choice you want. To go back, tap outside
+  the windows or right-click.
+- **Messages**: tap to continue.
 
-Once you play this way, three buttons show along the top: MENU (the command
-menu), SETTINGS and TURBO (fast-forward).
+Once you start playing this way, three buttons appear along the top of the
+screen: MENU opens the command menu, SETTINGS opens Settings, and TURBO
+fast-forwards.
 
-Android also has an on-screen D-pad and buttons. They hide when you use a
-gamepad; **Settings > Controls > Touch controls** can keep them on, or turn
-them off.
+Android also has a D-pad and buttons on the screen. They hide when you use a
+gamepad. If you'd like them always on or always off, change
+**Settings > Controls > Touch controls**.
 
 ## Mods
 
-Mods work in the Windows, Linux and macOS versions. To add one:
+Mods are changes to the game made by fans, such as new graphics, a new
+translation or harder battles. They work in the Windows, Linux and macOS
+versions. To add one:
 
-1. Put it in a folder called `mods`, next to the program.
-2. Turn it on under **Settings > Mods**.
+1. Make a folder called `mods` next to the program, and put the mod in it.
+2. Turn the mod on under **Settings > Mods**.
 3. Restart the game.
 
-A mod can be a `.bps` or `.ips` patch, or a folder with changed data, music
-or scripts in it. Your ROM file is never changed. Mods aren't made to go
-together, so it's safest to use one at a time.
+A mod can be a patch, which is a single file ending in `.bps` or `.ips`. It can
+also be a folder with changed data, music or scripts in it. Mods never change
+your ROM file. Most mods aren't made to work together, so it's safest to use one
+at a time.
 
 Two big ones are known to work:
 
-- **MOTHER 25th Anniversary Edition**: new graphics and rebalanced battles.
-  Leave Encounters, EXP and Money on Normal to play it as its author meant.
-  ([Notes](docs/MOD_NOTES.md))
-- **MOTHER Restored**: a new translation and restored graphics.
-  ([Notes](docs/MOTHER_RESTORED.md))
+- **MOTHER 25th Anniversary Edition** has new graphics and rebalanced battles.
+  To play it as its author meant, leave Encounters, EXP and Money on Normal.
+  ([More about this mod](docs/MOD_NOTES.md))
+- **MOTHER Restored** has a new translation and restored graphics.
+  ([More about this mod](docs/MOTHER_RESTORED.md))
 
-**Making your own** doesn't need a ROM editor. The port can write out the US
-game's enemies, items, battles, dialogue, graphics and map as files you can
-open and edit. You can also replace the music, and add new mechanics with
-Lua scripts. The [modding guide](docs/MODDING.md) shows how, and there are
+**Making your own** doesn't take any special tools. The port can save the US
+game's enemies, items, battles, dialogue, graphics and map as ordinary files
+that you can open and change. You can also replace the music, and add new
+features by writing scripts in a language called Lua. The
+[modding guide](docs/MODDING.md) shows you how, and there are
 [examples](examples/mods) to start from.
 
-**Translating** Settings and the port's other text takes one text file per
-language. See the [translation guide](docs/TRANSLATING.md).
+**Translating** Settings and the other text the port adds only takes one text
+file per language. See the [translation guide](docs/TRANSLATING.md).
 
 ## Building
 
-You need Git, CMake 3.22 or later, and the tools for your system. SDL3 and
-the other libraries are downloaded for you.
+You only need this section if you want to make the program from its source code.
+To just play the game, use the [downloads](../../releases).
+
+You need Git, CMake 3.22 or later, and the tools for your system. SDL3 and the
+other libraries are downloaded for you.
 
 | System | You also need | Command |
 |---|---|---|
@@ -274,8 +302,9 @@ the other libraries are downloaded for you.
 The program ends up in `build/bin`, and the Android app in
 `android/app/build/outputs/apk/release`.
 
-For working on the code, see [docs/DEVELOPING.md](docs/DEVELOPING.md). For
-what to try on real devices, see [docs/TESTING.md](docs/TESTING.md).
+If you want to work on the code, see [docs/DEVELOPING.md](docs/DEVELOPING.md).
+For a list of things to try on real devices, see
+[docs/TESTING.md](docs/TESTING.md).
 
 ## Credits
 
@@ -309,9 +338,10 @@ what to try on real devices, see [docs/TESTING.md](docs/TESTING.md).
 
 ## Legal
 
-This is a free fan project and is not for sale. The downloads include none of
-the game's data (graphics, music, text or maps); all of that comes from your
-own legally obtained copy. The screenshots show the game running. Please don't ask for ROMs or share them.
+This is a free fan project and is not for sale. The downloads don't include any
+of the game's data (graphics, music, text or maps). All of that comes from your
+own legally obtained copy. The screenshots show the game running. Please don't
+ask for ROMs or share them.
 
 Project Pollyanna's own code is under the [MIT licence](LICENSE). The
 libraries listed in Credits keep their own licences.

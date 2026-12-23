@@ -1,16 +1,18 @@
 # Settings guide
 
-What each option does. The **bold** choice is the default. Anything that
-changes how the game plays is off until you turn it on.
+This guide explains every option in Settings. The choice in **bold** is the
+one you start with. Anything that changes how the game plays is off until you
+turn it on, so if you leave Settings alone, you get the original game.
 
-**Opening Settings**
+**How to open Settings**
 
-- **Keyboard**: Esc.
-- **Android**: Back, or the SETTINGS button.
-- **Gamepad**: Select on the title screen or the file select. In a game,
-  **Setup** in the command menu.
+- **Keyboard**: press Esc.
+- **Android**: use Back, or tap the SETTINGS button on the screen.
+- **Gamepad**: press Select on the title screen or the file select screen.
+  Once you're in a game, choose **Setup** in the command menu.
 
-The game waits while Settings is open, and changes apply at once.
+The game pauses while Settings is open, and your changes take effect straight
+away.
 
 [Gameplay](#gameplay) · [Battles](#battles) ·
 [EarthBound Features](#earthbound-features) · [Graphics](#graphics) ·
@@ -22,199 +24,213 @@ The game waits while Settings is open, and changes apply at once.
 
 | Option | Choices | What it does |
 |---|---|---|
-| Message speed | Slowest, Slow, **Normal**, Fast, Fastest | How fast text appears, and how long battle messages stay up. |
-| Running | **Default**, Fixed | With Default, the people around you speed up too when you run, as in the original. With Fixed, only your party does. |
-| Autosave | **Off**, On | Saves over your current save when you enter a new area or win a battle, and every 5 minutes otherwise. |
-| Map | **Original**, New | Original is the game's own town map, for outdoors. [New](#the-new-map) works nearly everywhere. |
-| B, Start and Select action | Stats, Map, Run | What each button does as you walk. A new game starts with B on Run, Start on Map and Select on Stats. Shown only in a game. |
-| Buy multiple items | **Off**, On | Buy up to 9 of an item at once. |
-| Party catch-up | **Off**, On | Ana, Lloyd and Teddy join two levels below Ninten, if they would have been lower. |
+| Message speed | Slowest, Slow, **Normal**, Fast, Fastest | Sets how fast text appears, and how long battle messages stay on screen. |
+| Running | **Default**, Fixed | In the original game, the people around you speed up too when you run. Default keeps it that way. With Fixed, only your party speeds up. |
+| Autosave | **Off**, On | Saves for you when you enter a new area or win a battle, and every 5 minutes the rest of the time. It saves over the file you're playing. |
+| Map | **Original**, New | Original is the game's own town map, which only works outdoors. [New](#the-new-map) is a more detailed map that works nearly everywhere. |
+| B, Start and Select action | Stats, Map, Run | Chooses what each of these buttons does while you're walking around. A new game starts with B on Run, Start on Map and Select on Stats. You only see these options once you're in a game. |
+| Buy multiple items | **Off**, On | Lets you buy up to 9 of the same item in one go. |
+| Party catch-up | **Off**, On | Ana, Lloyd and Teddy can be far behind Ninten when they join. With this on, anyone who would have been lower joins two levels below him instead. |
 
 ### The new map
 
-A zooms in and out, the D-pad scrolls, and B, Select or Start closes it.
+Press A to zoom in or out, and use the D-pad to look around. B, Select or
+Start closes the map.
 
-| On the map | Means |
+| On the map | What it means |
 |---|---|
-| Blinking marker | Your party |
+| Blinking marker | Where your party is |
 | Green dot | A way outside |
 | Magenta dot | Another way out, such as a cellar |
 | Light blue dot | A phone |
 
-Places you can teleport to show their names. A few places, such as the
-Rosemary house, have no map.
+Places you can teleport to have their names on the map. A few places, such as
+the Rosemary house, don't have a map.
 
 ### Battles
 
 | Option | Choices | What it does |
 |---|---|---|
-| Encounters | None, Rare, Fewer, **Normal**, More | How often random battles happen: Rare is a quarter as often, Fewer is half. |
-| EXP | Half, **Normal**, Double, Triple | How much EXP you get from a battle. |
-| Money | Half, **Normal**, Double, Triple | How much money you get from a battle. |
-| Remove battle delay | **Off**, On | Faster battles, with less waiting between moves. Always on with Rolling HP. |
+| Encounters | None, Rare, Fewer, **Normal**, More | Sets how often random battles happen. Fewer is half as often as normal, and Rare is a quarter as often. |
+| EXP | Half, **Normal**, Double, Triple | Sets how much EXP (experience) you earn from a battle. |
+| Money | Half, **Normal**, Double, Triple | Sets how much money you earn from a battle. |
+| Remove battle delay | **Off**, On | Speeds up battles by cutting most of the waiting between moves. It's always on when you use Rolling HP. |
 
-If a mod changes these amounts, Normal plays it as its author meant.
+If you're playing a mod that changes any of these, choose Normal to play it
+the way its author intended.
 
 ### EarthBound Features
 
-All off by default.
+These are ideas borrowed from EarthBound, the next game in the series. They're
+all off to begin with.
 
 | Option | What it does |
 |---|---|
-| Talk button | Talk to people and check things with one button, without the command menu. It's C, or the left shoulder button. |
-| Phone storage | Phones away from home let you call Minnie, who stores your items or gives them back. |
-| Visible enemies | Enemies walk around on the map. [More below](#visible-enemies). |
-| Instant win | If you're sure to win a random battle in the first round, you win it at once. You get the normal rewards, whatever EXP and Money are set to. Never happens with bosses. |
-| Rolling HP | HP rolls down bit by bit instead of dropping at once. [More below](#rolling-hp). |
-| Pass on items | If someone's Goods are full, a new item goes to the next person with room. |
-| Unequip | Press Start on the State screen to take equipment off. |
-| Info bar | Menus show what equipment would change, what PSI costs, and the EXP to your next level. |
-| Preset names | The naming screen gets "Don't Care", which picks a name for you. Used when you start a new game. |
+| Talk button | Lets you talk to people and check things with one button, without opening the command menu first. It's C on a keyboard, or the left shoulder button on a gamepad. |
+| Phone storage | Lets you call Minnie from any phone away from home. She can look after items for you, or give them back. |
+| Visible enemies | Shows enemies walking around on the map, so you can see them coming. [More about this](#visible-enemies). |
+| Instant win | If you're certain to beat a random battle in the first round, you win it at once without having to fight. You get the normal rewards, whatever EXP and Money are set to. This never happens with bosses. |
+| Rolling HP | When someone is hit, their HP counts down bit by bit instead of dropping all at once. [More about this](#rolling-hp). |
+| Pass on items | If someone's Goods are full, a new item goes to the next person who has room. |
+| Unequip | Lets you take equipment off without swapping it for something else. Press Start on the State screen. |
+| Info bar | Adds extra details to menus: how a piece of equipment would change your stats, how much PP a PSI power costs, and how much EXP you need for the next level. |
+| Preset names | Adds "Don't Care" to the naming screen, which picks a name for you. It's there when you start a new game. |
 
 #### Visible enemies
 
-Enemies appear on the map, and a battle starts when one touches you.
+Enemies walk around on the map, and a battle starts when one touches you.
 
-- A **red** outline means it's chasing you. **Blue** means it's running
-  away, because you're much stronger.
-- Touch one that isn't coming at you, and you strike first (a green swirl).
-- If one catches you from behind, it strikes first (a red swirl).
-- Others nearby can join the battle.
-- With a Repel Ring working, weak ones vanish when they touch you.
-- After a battle, nothing can touch you for 2 seconds.
+- An enemy with a **red** outline is chasing you. One with a **blue** outline
+  is running away, because you're much stronger than it is.
+- If you touch an enemy that isn't coming at you, you get to attack first.
+  You'll see a green swirl.
+- If an enemy catches you from behind, it gets to attack first. You'll see a
+  red swirl.
+- Other enemies nearby can join the battle.
+- While a Repel Ring is working, weak enemies vanish when they touch you.
+- After a battle, you're safe for 2 seconds: nothing can touch you.
 
-Encounters, under Battles, sets how many there are.
+To change how many enemies there are, use **Encounters**, under Battles.
 
 #### Rolling HP
 
-When someone is hit, their HP rolls down to the new number. They only fall
-when it reaches 0, so you can save them by healing in time. If you win
-first, it stops where it is.
+When someone is hit, their HP rolls down towards the new number like a
+counter. They're only knocked out when it reaches 0, so even after a deadly
+hit you can save them by healing in time. If you win the battle first, the
+counter stops where it is.
 
-HP waits while a message needs a button press, and rolls more slowly while
-you choose what to do. Enemies that explode when they fall
-still do their full damage.
+The counter waits while a message needs you to press a button, and it rolls
+more slowly while you're choosing what to do. Enemies that explode when they're
+beaten still do their full damage.
 
 ## Graphics
 
 | Option | Choices | What it does |
 |---|---|---|
-| Fullscreen | **Off**, On | F11 does the same. |
-| Window size | 1x to 6x (**4x**) | How big the window is. Not shown in fullscreen. |
-| VSync | Off, **On** | Stops the picture from tearing. |
-| Second screen | **Off**, On | Puts a map, stats and items on [another screen](#second-screen). Shown only if you have one. |
-| Aspect ratio | **Auto**, 4:3, 16:9, 16:10, 21:9 | The shape of the picture. Auto follows your window. |
-| Scaling | **Pixel perfect**, Fit | Pixel perfect is sharpest, but may leave borders. Fit fills the window. |
-| Pixel shape | **Square**, NES 8:7 | NES 8:7 makes pixels slightly wide, as on an old TV. |
-| Cutscenes | Default, **Extended** | Extended fills a wide screen in cutscenes. Default has black bars. |
-| Motion smoothing | **Off**, On | Smoother scrolling as you walk, on screens faster than 60 Hz. Battles and menus look the same. |
-| Sprite flicker | **Original**, Removed | Removed stops characters from flickering when there are many on screen. |
+| Fullscreen | **Off**, On | Fills the whole screen with the game. You can also press F11. |
+| Window size | 1x to 6x (**4x**) | Sets how big the window is, compared with the original picture. You won't see this in fullscreen. |
+| VSync | Off, **On** | Keeps the game in step with your screen, so the picture doesn't look torn when it moves. Most people should leave this on. |
+| Second screen | **Off**, On | Shows a map, stats and items on [another screen](#second-screen). You only see this option if you have a second screen. |
+| Aspect ratio | **Auto**, 4:3, 16:9, 16:10, 21:9 | Sets the shape of the picture. 4:3 is like an old TV, 16:9 and 16:10 suit most modern screens, and 21:9 is for extra-wide monitors. Auto matches the shape of your window. |
+| Scaling | **Pixel perfect**, Fit | Pixel perfect gives the sharpest picture, but may leave a border around it. Fit makes the picture as big as the window allows. |
+| Pixel shape | **Square**, NES 8:7 | An old TV stretched the game's picture slightly sideways. NES 8:7 does the same. |
+| Cutscenes | Default, **Extended** | Extended fills a wide screen during cutscenes. Default shows them with black bars. |
+| Motion smoothing | **Off**, On | Makes the background scroll more smoothly as you walk, if your screen is faster than 60 Hz. Battles and menus look the same either way. |
+| Sprite flicker | **Original**, Removed | On the NES, characters flicker when there are too many on screen at once. Removed stops that. |
 
 ### Second screen
 
-This opens on another monitor, or on the other screen of a dual-screen
-Android handheld. It has three pages:
+You can show extra information on another monitor, or on the other screen of a
+dual-screen Android handheld. There are three pages:
 
-- **Map** follows your party. Drag to look around, tap **Follow** to go
-  back, and zoom with the slider or the mouse wheel.
-- **State** shows everyone's stats, the EXP to their next level, and the
-  melodies you've learned.
-- **Goods** shows everyone's items and equipment. Tap an item to use it,
-  give it, drop it or look at it. This works while you're walking around,
-  not in a battle or a conversation.
+- **Map** follows your party. Drag it to look around, then tap **Follow** to
+  go back to your party. Zoom with the slider or the mouse wheel.
+- **State** shows everyone's stats, how much EXP they need for the next level,
+  and the melodies you've learned.
+- **Goods** shows everyone's items and equipment. Tap an item to use it, give
+  it to someone, drop it or look at it. This works while you're walking
+  around, but not during a battle or a conversation.
 
-On a computer, closing its window turns the option off. To make it
-fullscreen, click it and press F11.
+On a computer, the second screen is a window of its own. To make it fill its
+monitor, click it and press F11. Closing it turns the option off.
 
 ### Screen style
 
-This page is at the bottom of Graphics.
+You'll find this page at the bottom of Graphics.
 
 | Option | Choices | What it does |
 |---|---|---|
-| Colours | **Original**, NTSC TV, Sony TV, Monitor, RGB, Soft | The game's colours. NTSC TV looks like an ordinary old TV, Sony TV is warmer, Monitor is deeper, RGB is brighter and Soft is gentler. |
-| Window flavour | **Plain**, Mint, Strawberry, Banana, Peanut | The colour of text windows, as in EarthBound. |
-| Screen filter | **None**, Smooth, Scanlines, CRT, Rounded, LCD | CRT looks like an old TV, Scanlines adds only its dark lines, and LCD looks like a handheld. Smooth softens the pixels and Rounded rounds off their corners. |
-| Scanline strength | 1 to 10 (**5**) | How dark the lines are. Shown with the Scanlines filter. |
-| Screen curve | **Flat**, 1 to 10 | How curved the glass is. Shown with the CRT filter. |
-| Video signal | **RGB**, Composite, S-Video, RF | The cable to the TV. RGB is sharpest, then S-Video, Composite and RF. |
+| Colours | **Original**, NTSC TV, Sony TV, Monitor, RGB, Soft | Changes the game's colours. NTSC TV looks like an ordinary old TV, Sony TV is warmer, Monitor is deeper, RGB is brighter, and Soft is gentler. |
+| Window flavour | **Plain**, Mint, Strawberry, Banana, Peanut | Changes the colour of the text windows, as you can in EarthBound. |
+| Screen filter | **None**, Smooth, Scanlines, CRT, Rounded, LCD | Changes the look of the whole picture. CRT makes it look like an old tube TV, Scanlines adds only the dark lines those TVs had, and LCD looks like a handheld's screen. Smooth softens the pixels, and Rounded rounds off their corners. |
+| Scanline strength | 1 to 10 (**5**) | Sets how dark the lines are. You only see this with the Scanlines filter. |
+| Screen curve | **Flat**, 1 to 10 | Sets how curved the TV's glass looks. You only see this with the CRT filter. |
+| Video signal | **RGB**, Composite, S-Video, RF | Copies the look of the different cables that connected a console to a TV. RGB is the sharpest, followed by S-Video, Composite and RF. |
 
-CRT needs a graphics card that supports Vulkan, Direct3D 12 or Metal.
-Without one, you get a simpler version.
+The CRT filter needs a graphics card that supports Vulkan, Direct3D 12 or
+Metal. If yours doesn't, you'll get a simpler version of it.
 
 ## Audio
 
 | Option | Choices | What it does |
 |---|---|---|
-| Master, Music and Sound volume | 0 to 10 (Master **10**, the others **8**) | Master is everything. Sound is only the sound effects. |
-| Sound output | **Mono**, Stereo | Stereo spreads the music slightly to the left and right. |
+| Master, Music and Sound volume | 0 to 10 (Master **10**, the others **8**) | Master changes everything at once. Sound is just the sound effects. |
+| Sound output | **Mono**, Stereo | Mono plays the same sound on both sides, as the original did. Stereo spreads the music slightly to the left and right. |
 | Tone | **Default**, Soft, Enhanced | Soft is gentler, like a TV speaker. Enhanced is fuller, with a slight echo. |
-| Drums in menus | **Off**, On | The original mutes the drums while a menu or message is open. On keeps them playing. |
-| In background | **Play**, Mute | What happens to the sound when you switch to another window. |
+| Drums in menus | **Off**, On | In the original, the drums go quiet while a menu or message is open. Turn this on to keep them playing. |
+| In background | **Play**, Mute | Chooses whether you still hear the game when you switch to another window. |
 
 ## Controls
 
-Each action, including fast-forward, can have two keys and one gamepad
-button ([the defaults](../README.md#controls)). Choose one, press A, then
-press the new key or button. Select clears it, and Reset to defaults puts
-everything back. Esc always opens Settings, and the left stick always moves.
+Every action, including fast-forward, can have two keys and one gamepad button.
+You can see what they start as in [the README](../README.md#controls).
+
+To change one, choose it, press A, then press the new key or button. Select
+clears it, and **Reset to defaults** puts everything back as it was. Two things
+never change: Esc always opens Settings, and the left stick always moves you.
 
 | Option | Choices | What it does |
 |---|---|---|
-| Rumble | **Off**, On | Shakes the gamepad in battles, earthquakes and a few other moments. |
-| Touch controls | **Auto**, On, Off | The on-screen buttons. Auto shows them when you touch the screen and hides them when you use a gamepad or keyboard. |
+| Rumble | **Off**, On | Shakes your gamepad in battles, earthquakes and a few other moments. |
+| Touch controls | **Auto**, On, Off | Chooses when you see the on-screen buttons. Auto shows them when you touch the screen, and hides them when you use a gamepad or keyboard. |
 
-To play by tapping or clicking, see
-[the README](../README.md#playing-with-touch-or-a-mouse).
+You can also play by tapping or clicking on the game itself.
+[The README](../README.md#playing-with-touch-or-a-mouse) explains how.
 
-Valve's new Steam Controller works with a USB cable. Through its wireless
-Puck, it only acts as a mouse and keyboard.
+If you have Valve's new Steam Controller, connect it with a USB cable. Through
+its wireless Puck, it only works as a mouse and keyboard.
 
 ## Accessibility
 
 | Option | Choices | What it does |
 |---|---|---|
 | Reduce flashing | **Off**, On | Removes or softens the flashing in battles and cutscenes. |
-| Screen shake | Off, **On** | Off keeps the screen still when you're hit and in earthquakes. |
-| Colour filter | **Off**, Protanopia, Deuteranopia, Tritanopia | For colour blindness. Try Protanopia or Deuteranopia if you mix up red and green, or Tritanopia for blue and yellow. |
-| Run button | **Hold**, Toggle | Toggle means you press once to run and again to stop. |
+| Screen shake | Off, **On** | Turn this off to keep the picture still when you're hit and during earthquakes. |
+| Colour filter | **Off**, Protanopia, Deuteranopia, Tritanopia | Changes the colours to help with colour blindness. If you mix up red and green, try Protanopia or Deuteranopia. If you mix up blue and yellow, try Tritanopia. |
+| Run button | **Hold**, Toggle | With Hold, you run for as long as you hold the button. With Toggle, you press it once to run and again to stop. |
 
 ## Everything else
 
-- **Language**: the language of Settings. Shown only if there's more than
-  one to choose from. You can [add your own](TRANSLATING.md).
-- **Mods**: turn your mods on or off, then restart the game. See
-  [the README](../README.md#mods).
-- **Save game**: saves right away, as calling Dad does. Open Settings with
-  Esc or Back while you're walking around; it doesn't work from the command
-  menu's Setup.
-- **Return to title screen** and **Quit game**: anything since your last
-  save is lost, so both ask first.
+- **Language** changes the language of Settings. You only see it if there's
+  more than one to choose from. You can also
+  [add your own](TRANSLATING.md).
+- **Mods** lets you turn your mods on or off. Restart the game afterwards. See
+  [the README](../README.md#mods) for how to add them.
+- **Save game** saves straight away, just like calling Dad. It works while
+  you're walking around, if you open Settings with Esc or Back. It doesn't
+  work if you open Settings from Setup in the command menu.
+- **Return to title screen** and **Quit game** both ask you to confirm first,
+  because you lose anything you've done since your last save.
 
 ## MOTHER (Japan)
 
-Settings is in Japanese. On a gamepad, the top button (Y on Xbox) opens it,
-as the game has no Setup command.
+If you're playing the Japanese game, Settings is in Japanese too. That version
+has no Setup command, so on a gamepad you open Settings with the top button (Y
+on an Xbox controller).
 
-Running can also be **Off**, which is the default, as the original has no
-running. When it's on, hold Start or Select to run.
+The Japanese original has no running, so **Running** has an extra choice,
+**Off**, which is what it starts on. If you turn running on, hold Start or
+Select to run.
 
-These are only for the US version:
+These options are only in the US version:
 
-- Message speed (choose it on the game's file select instead), and the B,
-  Start and Select actions
+- Message speed (you can choose it on the game's file select screen instead)
+- The B, Start and Select actions
 - Buy multiple items
-- Phone storage, Visible enemies, Rolling HP, Pass on items, Unequip, Info
-  bar and Preset names
+- Phone storage, Visible enemies, Rolling HP, Pass on items, Unequip, Info bar
+  and Preset names
 - The [MOTHER Restored](MOTHER_RESTORED.md) mod
 
 ## Your files
 
-On a computer, these are next to the program:
+On a computer, the game keeps two files next to the program:
 
-- `pollyanna.ini` has all your settings, with a note on each. You can edit
-  it while the game is closed.
-- `pollyanna.srm` is your save, in the format emulators use.
+- `pollyanna.ini` holds all your settings, with a note explaining each one. You
+  can open it in a text editor and change it yourself, as long as the game is
+  closed.
+- `pollyanna.srm` is your save. Emulators use the same kind of file, so you can
+  move your save between them.
 
-If part of your save file is missing, the game tells you and keeps the saves
-that are still whole. The damaged file is kept too, as `pollyanna.srm.damaged`.
+If part of your save file is missing, the game tells you and keeps any saves
+that are still complete. It also keeps the damaged file, as
+`pollyanna.srm.damaged`.

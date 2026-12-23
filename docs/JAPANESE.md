@@ -1,29 +1,35 @@
 # MOTHER (Japan)
 
-The original 1989 version works too. The
-[README](../README.md#supported-roms) says how to choose it and which ROMs
-are supported, and the [settings guide](SETTINGS.md#mother-japan) lists the
-options it doesn't have.
+You can also play MOTHER, the original Japanese game from 1989. This page
+covers how it differs from the original console version, and how it was
+tested. For everything else:
+
+- [The README](../README.md#supported-roms) says which ROMs work and how to
+  choose the Japanese one.
+- [The settings guide](SETTINGS.md#mother-japan) lists the options that are
+  only in the US version.
 
 ## Known differences from the original
 
-- The original slows down when it's busy, such as when a door opens or a
-  window is drawn. The port doesn't, so some things happen a few frames
-  sooner, and people may wander differently.
+On a real console, the game slows down when it has a lot to do, such as when a
+door opens or a window is drawn. The port doesn't slow down, so some things
+happen a tiny moment sooner, and people may wander about differently.
 
 ## How it was tested
 
-The port and an emulator were given the same button presses from the same
-save, and the game's memory was compared.
+The port was compared with an emulator. Both started from the same save and
+were given exactly the same button presses, then everything in the game's
+memory was compared to see if they matched.
 
-| What | Result |
+| What was compared | Result |
 |---|---|
-| The intro, naming, Ninten's house and the first battle | Same, apart from timing and random numbers |
-| 43 places across the world, 200 random actions in each | 35 the same to the end. In the other 8, people's random movements drifted apart. |
-| All 401 people, signs, presents and shops that stay in one place | Same |
-| The Live House show, Giegue's battle (won and lost), the ending and the credits | Same |
+| The intro, naming, Ninten's house and the first battle | The same, apart from timing and random numbers |
+| 43 places across the world, with 200 random actions in each | 35 stayed the same to the end. In the other 8, people's random movements drifted apart. |
+| All 401 people, signs, presents and shops that stay in one place | The same |
+| The Live House show, Giegue's battle (won and lost), the ending and the credits | The same |
 
-The comparisons also found two bugs that affected both versions, now fixed.
+This also turned up two bugs that affected both the US and Japanese versions.
+They've been fixed.
 
 ## For developers
 

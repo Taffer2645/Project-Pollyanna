@@ -1,6 +1,10 @@
 # Developing
 
-To build the port, see [the README](../README.md#building).
+This page is for people who want to work on the port's code. If you only want to
+play, or to make mods, you don't need any of it: see
+[the README](../README.md) or [the modding guide](MODDING.md).
+
+To build the port, see [Building](../README.md#building) in the README.
 
 ## Where things are
 
